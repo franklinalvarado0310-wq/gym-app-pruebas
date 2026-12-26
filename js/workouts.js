@@ -547,8 +547,13 @@
   function setSuggestedWeight(workoutId, exerciseId, kg) {
     return changeWorkout(workoutId, w => {
       const ex = findExercise(w, exerciseId);
+      // Al subir de peso, las repeticiones vuelven al mínimo del objetivo
+      // (doble progresión: 2 × 15 con 20 kg → 2 × 10 con 22 kg).
+      const minReps = ex.target && ex.target.min > 0 ? ex.target.min : null;
       ex.sets.forEach(set => {
-        if (set.suggested || (!set.done && !(set.reps > 0) && !(set.seconds > 0))) set.kg = kg;
+        if (!(set.suggested || (!set.done && !(set.reps > 0) && !(set.seconds > 0)))) return;
+        set.kg = kg;
+        if (minReps && !(set.seconds > 0)) set.reps = minReps;
       });
       delete ex.progressionKept;
     });
@@ -1259,6 +1264,15 @@
     const blocks = workout.exercises.filter(ex => ex.cardio);
     if (isCardioWorkout || blocks.length) {
       sections.unshift({ muscle: catalogInfo.CARDIO, label: catalogInfo.sectionLabel(catalogInfo.CARDIO), exercises: blocks });
+    }
+    // Entreno de una rutina: las secciones siguen el orden de sus ejercicios
+    // (el de la rutina); las secciones vacías, después.
+    if (workout.routineDay) {
+      const firstIndex = s => s.exercises.length
+        ? Math.min(...s.exercises.map(ex => workout.exercises.indexOf(ex)))
+        : Infinity;
+      const order = new Map(sections.map((s, i) => [s, i]));
+      sections.sort((a, b) => (firstIndex(a) - firstIndex(b)) || (order.get(a) - order.get(b)));
     }
     return sections;
   }

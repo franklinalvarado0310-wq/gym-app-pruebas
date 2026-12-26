@@ -345,15 +345,23 @@
     return (await storage.saveProfile({ progression: current })).progression;
   }
 
+  // Salto real más pequeño de cada equipo (kg / lb): los discos de barra van
+  // de 2,5 en 2,5 kg; las máquinas y poleas, al menos de 1 kg. Las mancuernas
+  // van de lo que diga Ajustes (no hay de 8,5 kg).
+  const REAL_JUMP = { kg: { barbell: 2.5, machine: 1, cable: 1 }, lb: { barbell: 5, machine: 2.5, cable: 2.5 } };
+
   // Cuánto subir (en las unidades que se ven) un peso "shown" con ese
-  // equipo: lo de Ajustes, pero nunca más del 10 % del peso (bajando a
-  // múltiplos de 0,5). 0 si sale menos de 0,5.
+  // equipo: lo de Ajustes, pero nunca más del 10 % del peso, bajando al
+  // salto real del equipo. 0 si con el 10 % no llega a ese salto
+  // (mancuernas de 8 kg con saltos de 1 kg; barra de 20 kg).
   function raiseFor(shown, equipment, progression) {
     const unit = U.get();
     const step = progression[unit][equipment] || progression[unit].machine;
-    const cap = Math.floor((shown * MAX_RAISE) / RAISE_GRAIN + 1e-9) * RAISE_GRAIN;
+    const jump = Math.min(REAL_JUMP[unit][equipment] || step, step);
+    if (!(jump >= RAISE_GRAIN)) return 0;
+    const cap = Math.floor((shown * MAX_RAISE) / jump + 1e-9) * jump;
     const raise = Math.min(step, cap);
-    return raise >= RAISE_GRAIN ? raise : 0;
+    return raise >= jump ? raise : 0;
   }
 
   // Para cada ejercicio con objetivo de un entreno, qué decir según la
@@ -398,7 +406,7 @@
       const shown = Math.round(U.fromKg(kg) * 100) / 100;
       const raise = raiseFor(shown, entry.equipment || 'machine', progression);
       if (!raise) {
-        result[ex.id] = { kind: 'note', text: '¡Llegaste a ' + maxText + ' en todas las series! Muy bien.' };
+        result[ex.id] = { kind: 'note', text: '¡Muy bien! Sigue así unas semanas más.' };
         return;
       }
       const toKg = U.toKg(shown + raise);
