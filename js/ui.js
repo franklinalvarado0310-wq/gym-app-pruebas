@@ -1138,8 +1138,9 @@
 
   // Aviso corto abajo de la pantalla, que desaparece solo.
   // { celebrate: true }: aviso de récord (borde amarillo y dura un poco más).
-  let toastTimer = null;
+  let toastTimer = null, toastShownAt = 0;
   function showToast(text, { celebrate = false } = {}) {
+    toastShownAt = Date.now();
     let toast = document.getElementById('toast');
     if (!toast) {
       toast = el('div', { id: 'toast', class: 'toast', role: 'status' });
@@ -1150,6 +1151,15 @@
     toast.classList.add('toast-on');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('toast-on'), celebrate ? 4500 : 3500);
+  }
+
+  // Quita el aviso corto al cambiar de pantalla. No quita uno que acaba de
+  // salir (p. ej. "Datos borrados" justo antes de ir a la portada).
+  function hideToast() {
+    if (Date.now() - toastShownAt < 600) return;
+    clearTimeout(toastTimer);
+    const toast = document.getElementById('toast');
+    if (toast) toast.classList.remove('toast-on');
   }
 
   // ---------- Barra de descanso (abajo, en todas las pantallas) ----------
@@ -1190,8 +1200,13 @@
     if (!card) return;
     const section = card.closest('details');
     if (section && !section.open) section.open = true;
-    const top = card.getBoundingClientRect().top + window.scrollY - 76;
-    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    // Salto directo (sin animación): funciona igual en todos los móviles.
+    // Un instante después, para que la tarjeta de la que venimos ya haya
+    // cambiado (p. ej. al esconder su ayuda corta tras el ✓).
+    setTimeout(() => {
+      const top = card.getBoundingClientRect().top + window.scrollY - 76;
+      window.scrollTo(0, Math.max(0, top));
+    }, 60);
     card.classList.remove('flash');
     void card.offsetWidth;   // para que el resaltado vuelva a empezar
     card.classList.add('flash');
@@ -2565,10 +2580,11 @@
       type: 'text', inputmode: 'decimal', class: 'weight-input', id: 'f-goal',
       value: goalKg ? U.display(goalKg) : '', placeholder: '0', autocomplete: 'off'
     });
+    goalInput.value = goalKg ? U.display(goalKg) : '';   // el objetivo actual, si hay
     const goalForm = el('form', {
       class: 'goal-form', onsubmit: event => { event.preventDefault(); run(() => actions.onGoal(goalInput.value)); }
     },
-      el('label', { class: 'field', for: 'f-goal' }, el('span', { text: 'Tu objetivo (' + U.get() + '), si quieres' })),
+      el('label', { class: 'field', for: 'f-goal' }, el('span', { text: goalKg ? 'Tu objetivo: ' + U.format(goalKg) : 'Tu objetivo (' + U.get() + '), si quieres' })),
       el('div', { class: 'weight-inputs' }, goalInput, el('button', { class: 'btn btn-secondary', type: 'submit' }, 'Guardar')),
       goalKg ? el('button', { class: 'link-btn', type: 'button', onclick: () => run(() => actions.onGoal('')) }, 'Quitar objetivo') : null);
 
@@ -2604,5 +2620,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showHelp, scrollToExercise, showWelcome, showToast, restBar, restPicker, showError, ask, forgetPhotos };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
 })();

@@ -551,6 +551,9 @@
 
   async function render() {
     const path = location.hash.slice(1) || '/';
+    // Los avisos cortos son de la pantalla de antes: se quitan al cambiar.
+    // (Los de esta pantalla salen después de dibujarla.)
+    ui.hideToast();
     const match = path.match(/^\/entreno\/([^/]+)(\/editar|\/ejercicio\/(.+))?$/);
     try {
       // Antes de dibujar, para que la lista ya no lo muestre.
