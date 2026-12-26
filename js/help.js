@@ -24,7 +24,8 @@
         'En los ejercicios por tiempo, como la Plancha, se apuntan segundos (Seg) en vez de repeticiones: 90 es minuto y medio. Para cambiar cómo se apunta un ejercicio, toca la línea de su músculo (✎) › "Se apunta en".',
         'En los ejercicios con tu peso corporal (Dominadas, Flexiones, Fondos…), la columna del peso es "Lastre": déjala vacía o apunta el peso que añades (cinturón, chaleco…).',
         'En los ejercicios por lado (Zancadas, Remo a una mano…) la columna dice "Reps/lado": apunta las repeticiones de UN lado (si haces 10 con cada pierna, escribe 10).',
-        'Encima de las series verás lo que hiciste la última vez en ese ejercicio.'
+        'Encima de las series verás lo que hiciste la última vez en ese ejercicio.',
+        'Al añadir un ejercicio que ya has hecho, salen las series de la última vez. Los números en gris son de la última vez. Toca ✓ al hacer cada serie (o cambia el número si hoy haces otra cosa). Las series en gris que no toques no cuentan.'
       ]
     },
     {
@@ -80,7 +81,7 @@
     {
       title: 'Repetir, editar y borrar un entreno',
       steps: [
-        '"↻ Repetir este entreno" crea uno nuevo con fecha de hoy, con los mismos ejercicios y series: solo tienes que corregir los números.',
+        '"↻ Repetir este entreno" crea uno nuevo con fecha de hoy, con los mismos ejercicios y series en gris: toca ✓ al hacer cada serie o corrige los números.',
         '"Editar" (arriba del entreno) cambia la fecha, el nombre, las notas y los músculos. Abajo del todo está "Borrar entreno".',
         '"Descartar" borra el entreno abierto (si tiene ejercicios, antes te pregunta).',
         'Para borrar varios a la vez: "Ver todos" › "Seleccionar".'

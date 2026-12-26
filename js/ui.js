@@ -1379,7 +1379,14 @@
       : ballast ? 'Apunta tus repeticiones y pulsa ✓ (el lastre es opcional)'
       : 'Apunta tus series y pulsa ✓');
     // La ayuda corta se va en cuanto hay alguna serie marcada.
-    const syncHelp = () => lastLine.showHelp(!rows.some(r => r.classList.contains('is-done')));
+    // Series sugeridas (de la última vez): números en gris y una ayuda corta
+    // mientras quede alguna sin tocar.
+    const suggestHelp = el('div', { class: 'last-time suggest-help',
+      text: 'Los números en gris son de la última vez. Toca ✓ al hacer cada serie.' });
+    const syncHelp = () => {
+      lastLine.showHelp(!rows.some(r => r.classList.contains('is-done')));
+      suggestHelp.style.display = rows.some(r => r.classList.contains('is-suggested')) ? '' : 'none';
+    };
     const rows = ex.sets.map((set, index) => {
       const n = index + 1;
       const repsInput = timed
@@ -1393,13 +1400,17 @@
       [[repsInput, amountField], [kgInput, 'kg']].forEach(([input, field]) => {
         input.addEventListener('change', async () => {
           const saved = await run(() => actions.onUpdateSet(ex.id, index, field, input.value));
-          if (saved !== undefined) input.value = field === 'kg' ? U.display(saved) : W.displayNumber(saved);
+          if (saved !== undefined) {
+            input.value = field === 'kg' ? U.display(saved) : W.displayNumber(saved);
+            row.classList.remove('is-suggested');
+            syncHelp();
+          }
         });
       });
 
       // ✓ = serie hecha (la fila se pone verde). Al marcarla puede empezar
       // el descanso (lo decide app.js). Se cambia aquí mismo, sin redibujar.
-      const row = el('div', { class: 'set-row' + (set.done ? ' is-done' : '') });
+      const row = el('div', { class: 'set-row' + (set.done ? ' is-done' : '') + (set.suggested ? ' is-suggested' : '') });
       const doneBtn = el('button', {
         class: 'icon-btn set-done-btn', type: 'button',
         'aria-label': 'Serie ' + (index + 1) + ' hecha', 'aria-pressed': String(!!set.done),
@@ -1407,6 +1418,7 @@
           const done = await run(() => actions.onToggleSetDone(ex.id, index, ex.exerciseId));
           if (done === undefined) return;
           row.classList.toggle('is-done', done);
+          row.classList.remove('is-suggested');
           doneBtn.setAttribute('aria-pressed', String(done));
           syncHelp();
         }
@@ -1446,6 +1458,7 @@
         photoSlot({ ex, actions, run })
       ),
       noteField(ex, info, actions, run),
+      suggestHelp,
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
             el('span', { text: 'Serie' }),

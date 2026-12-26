@@ -202,7 +202,11 @@
       split: original.split,
       muscles: original.muscles,
       exercises: original.exercises.map(ex => {
-        const copy = { exerciseId: ex.exerciseId, name: ex.name, sets: ex.sets.map(s => ({ reps: s.reps, kg: s.kg, seconds: s.seconds })) };
+        // Pesas: las series, como sugeridas (en gris y sin ✓) hasta que se toquen.
+        const real = ex.sets.filter(s => !s.suggested);
+        const copy = { exerciseId: ex.exerciseId, name: ex.name, sets: real.length
+          ? real.map(s => ({ reps: s.reps, kg: s.kg, seconds: s.seconds, suggested: true }))
+          : [{ reps: 0, kg: 0 }] };
         // Cardio: los mismos números, sin el ✓.
         if (ex.cardio) {
           const { done, ...values } = ex.cardio;
@@ -263,10 +267,11 @@
   }
 
   // ¿Tiene algo apuntado un ejercicio del entreno? Pesas: alguna serie con
-  // repeticiones, segundos o peso. Cardio: algún dato.
+  // repeticiones, segundos o peso (las sugeridas sin tocar no cuentan).
+  // Cardio: algún dato.
   function exerciseHasData(ex) {
     if (ex.cardio) return cardioHasData(ex.cardio);
-    return ex.sets.some(s => setHasWork(s) || s.kg > 0);
+    return ex.sets.some(s => !s.suggested && (setHasWork(s) || s.kg > 0));
   }
 
   // ¿Tiene algo apuntado el entreno?
@@ -299,7 +304,16 @@
       for (const workout of await storage.getAllWorkouts()) {
         if (workout.date >= today) continue;
         const kept = workout.exercises.filter(exerciseHasData);
-        if (kept.length === workout.exercises.length && kept.length > 0) continue;
+        // Las series sugeridas que no se tocaron se quitan (sin aviso).
+        let leftovers = false;
+        kept.forEach(ex => {
+          const real = ex.sets.filter(s => !s.suggested);
+          if (real.length !== ex.sets.length) { ex.sets = real; leftovers = true; }
+        });
+        if (kept.length === workout.exercises.length && kept.length > 0) {
+          if (leftovers) await storage.saveWorkout(workout);
+          continue;
+        }
         removedExercises += workout.exercises.length - kept.length;
         if (kept.length === 0) {
           await storage.deleteWorkout(workout.id);
@@ -346,8 +360,9 @@
   const isTimed = entry => Boolean(entry) && entry.measure === 'time';
   const isBodyweight = entry => Boolean(entry) && entry.equipment === 'bodyweight';
 
-  // ¿Tiene la serie algo hecho? (repeticiones o segundos)
-  const setHasWork = s => s.reps > 0 || s.seconds > 0;
+  // ¿Tiene la serie algo hecho? (repeticiones o segundos). Una serie sugerida
+  // (copiada de la última vez, en gris) no cuenta hasta que se toca.
+  const setHasWork = s => !s.suggested && (s.reps > 0 || s.seconds > 0);
 
   // Segundos en texto: "45 s", "2 min", "1 min 30 s".
   function secondsText(total) {
@@ -444,13 +459,27 @@
       } else {
         placed = entry.muscle || null;
         withMuscle(w, placed);
-        w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: [{ reps: 0, kg: 0 }] });
+        w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: await suggestedSets(w, entry.id) });
       }
       return {
         exerciseId: entry.id, created, prefilled: Boolean(recommended) || Boolean(entry.cardio),
         name: entry.name, muscle: placed, moved: Boolean(placed && placed !== muscle)
       };
     });
+  }
+
+  // Series para un ejercicio que se añade: las de la última vez (antes de
+  // este entreno), como sugeridas: en gris, sin ✓ y sin contar hasta que se
+  // toquen. Si nunca se ha hecho, una serie vacía.
+  async function suggestedSets(workout, exerciseId) {
+    const earlier = (await storage.getAllWorkouts())
+      .filter(x => x.id !== workout.id && isBefore(x, workout))
+      .sort((a, b) => (isBefore(a, b) ? 1 : -1));
+    const found = findLastTime(earlier, exerciseId);
+    const sets = found && found.sets ? found.sets.filter(setHasWork) : [];
+    return sets.length
+      ? sets.map(s => ({ reps: s.reps || 0, kg: s.kg || 0, seconds: s.seconds || 0, suggested: true }))
+      : [{ reps: 0, kg: 0 }];
   }
 
   // ---------- Cardio: lo que se apunta en cada bloque ----------
@@ -1166,7 +1195,9 @@
     return changeWorkout(workoutId, w => {
       const ex = findExercise(w, exerciseId);
       const last = ex.sets[ex.sets.length - 1];
-      ex.sets.push(last ? { reps: last.reps, kg: last.kg, seconds: last.seconds } : { reps: 0, kg: 0 });
+      const copy = last ? { reps: last.reps, kg: last.kg, seconds: last.seconds } : { reps: 0, kg: 0 };
+      if (last && last.suggested) copy.suggested = true;
+      ex.sets.push(copy);
     });
   }
 
@@ -1182,6 +1213,7 @@
     return changeWorkout(workoutId, w => {
       const set = findExercise(w, exerciseId).sets[index];
       if (!set) return false;
+      delete set.suggested; // al marcarla, la sugerida pasa a ser tuya
       if (set.done) delete set.done;
       else set.done = true;
       return !!set.done;
@@ -1199,7 +1231,7 @@
     const value = field === 'kg' ? units.toKg(typed) : typed;
     return changeWorkout(workoutId, w => {
       const set = findExercise(w, exerciseId).sets[index];
-      if (set) set[field] = value;
+      if (set) { set[field] = value; delete set.suggested; }
       return value;
     });
   }

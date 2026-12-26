@@ -1091,3 +1091,7 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
   width: 44px; height: 44px; background: none; border: 0; color: var(--text-dim);
   font-size: 1.1rem; cursor: pointer;
 }
+
+/* Series sugeridas (paso 31): números de la última vez, en gris claro */
+.set-row.is-suggested .num-input { color: var(--text-dim); opacity: 0.75; }
+.suggest-help { margin: 6px 0 4px; }
