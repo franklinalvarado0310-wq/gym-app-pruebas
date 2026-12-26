@@ -11,6 +11,7 @@
  *   #/entreno/<id>/ejercicio/<nombre>  ver ejercicio (vídeo, músculos, consejos)
  *   #/ajustes              ajustes (perfil, apariencia, copia de seguridad, acerca de...)
  *   #/ayuda                "Cómo se usa" (temas de ayuda, de help.js)
+ *   #/peso                 "Mi peso" (pesos apuntados, gráfica y objetivo)
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
@@ -247,7 +248,8 @@
     // está preparado pero aún vacío; se abre tocando su división).
     const recent = list.filter(workouts.workoutHasData);
     const week = await workouts.weekStats(0);   // "Tu semana": siempre empieza en esta semana
-    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week }, {
+    const weight = await profile.latestWeight();   // fila "Mi peso"
+    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week, weight }, {
       onBackup: exportBackup,
       onWeek: (offset) => workouts.weekStats(offset),
       onStartSplit: async (code) => {
@@ -324,7 +326,8 @@
       onDeleteAll: deleteAllData,
       onFeedback: sendFeedback,
       onWelcome: () => ui.showWelcome({ healthNotice: HEALTH_NOTICE }),
-      onHelp: () => goTo('/ayuda')
+      onHelp: () => goTo('/ayuda'),
+      onWeight: () => goTo('/peso')
     });
   }
 
@@ -468,6 +471,45 @@
       || navigator.standalone === true;
   }
 
+  // Pantalla "Mi peso": apuntar, borrar y objetivo. Cada cambio la vuelve a dibujar.
+  async function showWeight() {
+    const redraw = async () => ui.showWeight(await profile.weightView(), actions);
+    const actions = {
+      onBack: () => goBackOr('/'),
+      // Apunta el peso de "date". Si el cambio es muy grande, pregunta antes.
+      onAdd: async (raw, date) => {
+        const { kg, warning } = await profile.checkWeight(raw, date);
+        if (warning) {
+          const sure = await ui.ask({
+            title: '¿Seguro?', message: warning,
+            buttons: [{ label: 'Sí, apuntar', value: true, kind: 'primary', focus: true }, { label: 'Corregir', value: false }]
+          });
+          if (!sure) return false;
+        }
+        await profile.addWeight(date, kg);
+        await redraw();
+        ui.showToast('Peso apuntado');
+        return true;
+      },
+      onDelete: async (date, text) => {
+        const yes = await ui.ask({
+          title: '¿Borrar este peso?', message: text,
+          buttons: [{ label: 'Borrar', value: true, kind: 'danger' }, { label: 'Cancelar', value: false, focus: true }]
+        });
+        if (!yes) return;
+        await profile.deleteWeight(date);
+        await redraw();
+        ui.showToast('Peso borrado');
+      },
+      onGoal: async (raw) => {
+        const saved = await profile.setGoal(raw);
+        await redraw();
+        ui.showToast(saved.goalWeightKg ? 'Objetivo guardado' : 'Objetivo quitado');
+      }
+    };
+    await redraw();
+  }
+
   async function render() {
     const path = location.hash.slice(1) || '/';
     const match = path.match(/^\/entreno\/([^/]+)(\/editar|\/ejercicio\/(.+))?$/);
@@ -482,6 +524,8 @@
         await showList();
       } else if (path === '/ajustes') {
         await showSettings();
+      } else if (path === '/peso') {
+        await showWeight();
       } else if (path === '/ayuda') {
         ui.showHelp(help.topicsFor(isInstalled()), { onBack: () => goBackOr('/') });
       } else if (match) {

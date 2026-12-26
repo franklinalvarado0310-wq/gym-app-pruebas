@@ -1055,3 +1055,39 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
 }
 .equip-chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 .rec-empty { color: var(--text-dim); font-size: 0.9rem; margin: 4px 2px 8px; }
+
+/* ===== "Mi peso" (paso 30) ===== */
+.weight-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 12px; color: var(--text); text-decoration: none; font-weight: 600;
+}
+.weight-row-arrow { color: var(--text-dim); font-size: 1.4rem; line-height: 1; }
+.weight-form, .goal-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.weight-inputs { display: flex; gap: 8px; min-width: 0; }
+.weight-inputs .btn { flex: 0 0 auto; }
+.weight-input, .weight-date {
+  min-height: var(--tap); padding: 12px 14px; min-width: 0;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--surface-2); border-radius: var(--radius);
+  font: inherit; color-scheme: var(--scheme);
+}
+.weight-input { width: 0; flex: 1 1 40%; font-size: 1.15rem; font-weight: 600; }
+.weight-date { flex: 1 1 60%; width: 0; }
+.weight-input:focus, .weight-date:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.weight-chart { margin: 14px 0; padding: 12px 10px; }
+.weight-chart .progress-chart-box { padding: 0; }
+.weight-summary { margin: 8px 6px 0; font-size: 1rem; }
+.chart-goal { stroke: var(--text-dim); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart-goal-text { font-weight: 600; }
+.goal-form .link-btn { justify-self: start; }
+.weight-tip { color: var(--text-dim); font-size: 0.95rem; line-height: 1.45; margin: 16px 2px; }
+.weight-list { list-style: none; margin: 8px 0 0; padding: 4px 18px; }
+.weight-item {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: var(--tap); border-bottom: 1px solid var(--surface-2);
+}
+.weight-item:last-child { border-bottom: 0; }
+.weight-delete {
+  width: 44px; height: 44px; background: none; border: 0; color: var(--text-dim);
+  font-size: 1.1rem; cursor: pointer;
+}
