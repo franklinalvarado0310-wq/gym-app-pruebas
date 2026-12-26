@@ -1045,7 +1045,17 @@
 
   // "Última vez · fecha" + lo que se hizo; si nunca, una ayuda corta (help).
   // Texto pequeño y gris (no es una casilla).
+  // Si no hay "Última vez", la ayuda corta; showHelp(false) la esconde (en
+  // cuanto hay una serie con ✓ o la máquina tiene ✓ Hecho) y showHelp(true)
+  // la vuelve a enseñar.
   function lastTimeLine(lastTime, help) {
+    const line = lastTimeLineEl(lastTime, help);
+    line.showHelp = visible => {
+      if (line.classList.contains('last-time-none')) line.style.display = visible ? '' : 'none';
+    };
+    return line;
+  }
+  function lastTimeLineEl(lastTime, help) {
     return lastTime
       ? el('div', { class: 'last-time' },
           el('span', { class: 'last-time-label', text: 'Última vez · ' + lastTime.dateText }),
@@ -1359,6 +1369,11 @@
     const timed = Boolean(info && info.measure === 'time');
     const ballast = Boolean(info && info.equipment === 'bodyweight');
     const amountField = timed ? 'seconds' : 'reps';
+    const lastLine = lastTimeLine(lastTime, timed ? 'Apunta los segundos y pulsa ✓'
+      : ballast ? 'Apunta tus repeticiones y pulsa ✓ (el lastre es opcional)'
+      : 'Apunta tus series y pulsa ✓');
+    // La ayuda corta se va en cuanto hay alguna serie marcada.
+    const syncHelp = () => lastLine.showHelp(!rows.some(r => r.classList.contains('is-done')));
     const rows = ex.sets.map((set, index) => {
       const n = index + 1;
       const repsInput = timed
@@ -1387,6 +1402,7 @@
           if (done === undefined) return;
           row.classList.toggle('is-done', done);
           doneBtn.setAttribute('aria-pressed', String(done));
+          syncHelp();
         }
       }, '✓');
 
@@ -1402,6 +1418,7 @@
       );
       return row;
     });
+    syncHelp();
 
     // Arriba, a todo lo ancho (para que quepan en un móvil estrecho): el
     // nombre (abre "Ver ejercicio") y, debajo, músculo y equipo (✎ los cambia).
@@ -1418,9 +1435,7 @@
       el('div', { class: 'exercise-info' },
         details.figure,
         el('div', { class: 'exercise-info-main' },
-          lastTimeLine(lastTime, timed ? 'Apunta los segundos y pulsa ✓'
-            : ballast ? 'Apunta tus repeticiones y pulsa ✓ (el lastre es opcional)'
-            : 'Apunta tus series y pulsa ✓')
+          lastLine
         ),
         photoSlot({ ex, actions, run })
       ),
@@ -1534,6 +1549,8 @@
       return el('label', { class: 'cardio-field' }, el('span', { class: 'cardio-label', text: label }), input);
     });
 
+    const lastLine = lastTimeLine(lastTime, 'Apunta al menos el tiempo y pulsa ✓ Hecho');
+
     // ✓ Hecho: sin tiempo no se marca. No empieza el descanso.
     const doneBtn = el('button', {
       class: 'btn btn-block cardio-done-btn', type: 'button',
@@ -1556,6 +1573,7 @@
     function setDone(done) {
       card.classList.toggle('is-done', done);
       doneBtn.setAttribute('aria-pressed', String(done));
+      lastLine.showHelp(!done);
     }
 
     const card = el('section', { class: 'card exercise cardio-card' },
@@ -1570,7 +1588,7 @@
       ),
       // "Última vez" y, a la derecha, la foto de la máquina.
       el('div', { class: 'exercise-info' },
-        el('div', { class: 'exercise-info-main' }, lastTimeLine(lastTime, 'Apunta al menos el tiempo y pulsa ✓ Hecho')),
+        el('div', { class: 'exercise-info-main' }, lastLine),
         photoSlot({ ex, actions, run })
       ),
       noteField(ex, info, actions, run),
@@ -1901,16 +1919,17 @@
            r.maxBallast ? card('Más lastre', U.format(r.maxBallast.kg), r.maxBallast.date) : null]
         : [card('Peso máximo', U.format(r.maxWeight.kg), r.maxWeight.date),
            card('Mejor serie', setText(r.bestSet), r.bestSet.date),
-           progress.oneRm ? oneRmCard(progress.oneRm.record) : null]);
+           progress.oneRm ? oneRmCard(progress.oneRm.record, side) : null]);
   }
 
   // Tarjeta "1RM estimado" a todo lo ancho: "93 kg  con 70 kg × 10".
-  function oneRmCard(rec) {
+  // side: " por lado" en los ejercicios por lado.
+  function oneRmCard(rec, side = '') {
     return el('div', { class: 'record-card record-card-wide' },
       el('span', { class: 'record-label', text: '1RM estimado' }),
       el('span', { class: 'record-value-line' },
         el('strong', { class: 'record-value', text: oneRmText(rec.value) }),
-        el('span', { class: 'record-from', text: 'con ' + U.format(rec.kg) + ' × ' + rec.reps })),
+        el('span', { class: 'record-from', text: 'con ' + U.format(rec.kg) + ' × ' + rec.reps + side })),
       el('span', { class: 'record-date', text: W.shortDate(rec.date) }));
   }
 

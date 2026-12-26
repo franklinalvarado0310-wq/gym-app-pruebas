@@ -41,7 +41,7 @@
       title: 'El descanso',
       steps: [
         'Al tocar ✓ en una serie, empieza la cuenta atrás abajo de la pantalla.',
-        'El cronómetro de cada ejercicio (al lado de "Quitar") abre un panel para elegir el tiempo y tocar "Comenzar". Cada ejercicio recuerda su último tiempo.',
+        'El botón "⏱ Descanso" de cada ejercicio abre un panel para elegir el tiempo y tocar "Comenzar". Cada ejercicio recuerda su último tiempo.',
         'En la barra de abajo, −15 y +15 cambian el tiempo y "Saltar" quita el descanso.',
         'Al terminar suenan tres pitidos. Si no quieres que empiece solo: Ajustes › Descanso › "Empezar al marcar una serie" en No.',
         'Deja la pantalla encendida durante el descanso: con el móvil bloqueado puede que no suene.'
