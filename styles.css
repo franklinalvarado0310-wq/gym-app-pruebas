@@ -885,6 +885,13 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .record-label { font-size: 0.8rem; color: var(--text-dim); }
 .record-value { font-size: 1.15rem; }
 .record-date { font-size: 0.8rem; color: var(--text-dim); }
+/* 1RM estimado: tarjeta a todo lo ancho, botones de la gráfica y nota */
+.record-card-wide { grid-column: 1 / -1; }
+.record-value-line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.record-from { font-size: 0.85rem; color: var(--text-dim); }
+.chart-tabs { margin: 0 0 10px; }
+.chart-tabs .segmented-btn { flex: 1; }
+.one-rm-note { margin-top: 10px; font-size: 0.85rem; }
 
 /* Aviso de récord (más llamativo que el normal) */
 .toast-record { border-color: var(--warning); font-weight: 700; width: max-content; text-align: center; white-space: pre-line; }

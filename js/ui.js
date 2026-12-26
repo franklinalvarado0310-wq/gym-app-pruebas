@@ -1758,16 +1758,56 @@
       block.append(el('p', { class: 'muscle-line dim',
         text: 'Haz este ejercicio en un entreno más para ver la gráfica.' }));
     } else {
-      block.append(progressChart({
+      const weightChart = () => progressChart({
         points,
         title: progress.byReps ? 'Repeticiones máximas por entreno' : 'Peso máximo por entreno (' + U.get() + ')',
         // Valores en las unidades que se ven (kg o lb).
         shown: v => (progress.byReps ? v : U.fromKg(v)),
         text: v => progressValueText(progress, v)
-      }));
+      });
+      const rm = progress.oneRm;
+      if (rm && rm.points.length > 1) block.append(chartSwitch(weightChart, () => progressChart({
+        points: rm.points,
+        title: '1RM estimado por entreno (' + U.get() + ')',
+        shown: v => Math.round(U.fromKg(v)),
+        text: oneRmText,
+        integer: true
+      })));
+      else block.append(weightChart());
     }
     block.append(recordCards(progress));
+    if (progress.oneRm) {
+      block.append(el('p', { class: 'muscle-line dim one-rm-note',
+        text: 'El 1RM es lo que podrías levantar una sola vez, calculado con tus series de 1 a 12 repeticiones. Es una estimación: no intentes levantarlo sin ayuda.' }));
+    }
     return block;
+  }
+
+  // 1RM en texto, redondeado (es un cálculo aproximado): "93 kg", "205 lb".
+  function oneRmText(kg) {
+    return Math.round(U.fromKg(kg)) + ' ' + U.get();
+  }
+
+  // Dos botones encima de la gráfica: "Peso máximo" (al entrar) y
+  // "1RM estimado". Cambiar de botón cambia solo la gráfica.
+  function chartSwitch(weightChart, oneRmChart) {
+    const box = el('div', { class: 'chart-switch' });
+    let chart = weightChart();
+    const buttons = [['Peso máximo', weightChart], ['1RM estimado', oneRmChart]].map(([text, make], i) =>
+      el('button', {
+        class: 'segmented-btn' + (i === 0 ? ' is-on' : ''), type: 'button', 'aria-pressed': String(i === 0),
+        onclick: () => {
+          buttons.forEach((b, j) => {
+            b.classList.toggle('is-on', j === i);
+            b.setAttribute('aria-pressed', String(j === i));
+          });
+          const next = make();
+          chart.replaceWith(next);
+          chart = next;
+        }
+      }, text));
+    box.append(el('div', { class: 'segmented chart-tabs', role: 'group', 'aria-label': 'Qué enseña la gráfica' }, buttons), chart);
+    return box;
   }
 
   // Récords: peso máximo y mejor serie (o más repeticiones, en peso corporal).
@@ -1779,7 +1819,18 @@
       progress.byReps
         ? card('Más repeticiones', r.maxReps.reps + ' reps', r.maxReps.date)
         : [card('Peso máximo', U.format(r.maxWeight.kg), r.maxWeight.date),
-           card('Mejor serie', setText(r.bestSet), r.bestSet.date)]);
+           card('Mejor serie', setText(r.bestSet), r.bestSet.date),
+           progress.oneRm ? oneRmCard(progress.oneRm.record) : null]);
+  }
+
+  // Tarjeta "1RM estimado" a todo lo ancho: "93 kg  con 70 kg × 10".
+  function oneRmCard(rec) {
+    return el('div', { class: 'record-card record-card-wide' },
+      el('span', { class: 'record-label', text: '1RM estimado' }),
+      el('span', { class: 'record-value-line' },
+        el('strong', { class: 'record-value', text: oneRmText(rec.value) }),
+        el('span', { class: 'record-from', text: 'con ' + U.format(rec.kg) + ' × ' + rec.reps })),
+      el('span', { class: 'record-date', text: W.shortDate(rec.date) }));
   }
 
   // "Tu progreso" de una máquina de cardio: minutos por día (total de la
@@ -1826,11 +1877,13 @@
   }
 
   // Marcas de un eje con números redondos (1, 2, 2,5 o 5 × 10ⁿ).
-  function niceTicks(min, max) {
+  // integer: solo números enteros (sin 92,5).
+  function niceTicks(min, max, integer = false) {
     if (min === max) { min = Math.max(0, min - 1); max = max + 1; }
     const rough = (max - min) / 3;
     const mag = 10 ** Math.floor(Math.log10(rough));
-    const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(s => s >= rough);
+    const step = [1, 2, 2.5, 5, 10].map(f => f * mag)
+      .find(s => s >= rough && (!integer || Number.isInteger(s))) || 1;
     const from = Math.floor(min / step) * step;
     const to = Math.ceil(max / step) * step;
     const ticks = [];
@@ -1843,7 +1896,8 @@
   // enseña su fecha y valor debajo.
   // points: [{ date, value }] (lo guardado); shown(value): número del eje
   // (kg o lb, minutos...); text(value): el valor en texto ("100 kg", "25 min").
-  function progressChart({ points, title, shown, text }) {
+  // integer: eje vertical solo con números enteros.
+  function progressChart({ points, title, shown, text, integer = false }) {
     const NS = 'http://www.w3.org/2000/svg';
     const svgEl = (tag, attrs) => {
       const node = document.createElementNS(NS, tag);
@@ -1853,7 +1907,7 @@
     const pts = points.map(p => ({ ...p, y: shown(p.value), t: Date.parse(p.date) }));
 
     const Wd = 320, Ht = 180, left = 40, right = 14, top = 22, bottom = 26;
-    const ticks = niceTicks(Math.min(...pts.map(p => p.y)), Math.max(...pts.map(p => p.y)));
+    const ticks = niceTicks(Math.min(...pts.map(p => p.y)), Math.max(...pts.map(p => p.y)), integer);
     const yMin = ticks[0], yMax = ticks[ticks.length - 1];
     const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
     const x = t => left + (t - t0) / (t1 - t0) * (Wd - left - right);

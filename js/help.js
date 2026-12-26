@@ -58,6 +58,7 @@
         'Toca el nombre de un ejercicio (el que lleva ›) para abrir su ficha.',
         'En "Tu progreso" verás una gráfica de tu peso máximo cada día (en cardio, minutos y distancia). Hace falta haberlo hecho al menos dos días.',
         'Debajo, tus récords: peso máximo y mejor serie (en cardio, más tiempo y más distancia).',
+        'En "Tu progreso" verás también tu 1RM estimado: el peso que podrías levantar una sola vez, calculado con tus series. Es solo una estimación.',
         'Si al tocar ✓ superas un récord, sale un aviso con 🏆.',
         'En la portada, "Tu semana" pinta cada músculo según las series que le has hecho esa semana (de lunes a domingo): verde suave de 1 a 9 y verde fuerte 10 o más. Toca un músculo para ver sus series y usa ‹ › para ver otras semanas.'
       ]

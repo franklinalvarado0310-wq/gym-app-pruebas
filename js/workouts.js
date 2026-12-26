@@ -665,6 +665,15 @@
     return set.reps > 1 ? set.kg * (1 + set.reps / 30) : set.kg;
   }
 
+  // 1RM estimado: el peso que se podría levantar una sola vez. Solo con
+  // series de 1 a 12 repeticiones (con más, la fórmula se equivoca mucho);
+  // con 1 repetición es el propio peso. null si la serie no vale.
+  const ONE_RM_MAX_REPS = 12;
+  function oneRepMax(set) {
+    if (!(set.kg > 0) || !(set.reps >= 1) || set.reps > ONE_RM_MAX_REPS) return null;
+    return set.reps === 1 ? set.kg : strength(set);
+  }
+
   // ¿La serie "a" es mejor que "b" en peso? (a igual peso, más repeticiones)
   const heavier = (a, b) => a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
 
@@ -676,6 +685,8 @@
   //   máximo (o las repeticiones máximas) de ese día.
   // - records: { maxWeight, bestSet } (o { maxReps } si byReps), cada uno
   //   { kg, reps, date }: la PRIMERA vez que se consiguió.
+  // - oneRm: { points, record: { value, kg, reps, date } } con el 1RM
+  //   estimado (oneRepMax), o null (peso corporal o sin series de 1–12 reps).
   function progressOf(allWorkouts, catalogId) {
     const sessions = [];   // [{ date, sets }] del más antiguo al más nuevo
     allWorkouts.slice().sort((a, b) => (isBefore(a, b) ? -1 : 1)).forEach(w => {
@@ -707,10 +718,28 @@
       if (!bestSet || strength(set) > strength(bestSet)) bestSet = rec;
     }));
 
+    // 1RM estimado: un punto por día con el mejor de ese día y el récord
+    // (la primera vez que se consiguió). null si ninguna serie vale.
+    let oneRm = null;
+    if (!byReps) {
+      const rmPoints = [];
+      let record = null;
+      sessions.forEach(({ date, sets }) => sets.forEach(set => {
+        const value = oneRepMax(set);
+        if (value === null) return;
+        const last = rmPoints[rmPoints.length - 1];
+        if (last && last.date === date) last.value = Math.max(last.value, value);
+        else rmPoints.push({ date, value });
+        if (!record || value > record.value) record = { value, kg: set.kg, reps: set.reps, date };
+      }));
+      if (record) oneRm = { points: rmPoints, record };
+    }
+
     return {
       byReps,
       points,
-      records: byReps ? { maxReps: maxWeight } : { maxWeight, bestSet }
+      records: byReps ? { maxReps: maxWeight } : { maxWeight, bestSet },
+      oneRm
     };
   }
 
