@@ -444,6 +444,10 @@ main {
   background: var(--bg);
   border-radius: var(--radius);
 }
+/* Cómo se apunta (Repeticiones / Segundos, Por lado): botones a todo lo ancho */
+.choice-field .segmented { width: 100%; background: var(--surface); }
+.choice-field .segmented-btn { flex: 1; padding: 0 6px; }
+.choice-field .field-hint { font-size: 0.85rem; }
 .select {
   width: 100%;
   min-height: var(--tap);

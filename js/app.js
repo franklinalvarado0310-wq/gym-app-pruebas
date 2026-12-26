@@ -102,6 +102,9 @@
         if ('muscle' in changes) {
           await workouts.addMuscle(id, saved.muscle);
           await redraw({ openDetailsFor: catalogId, openMuscle: saved.muscle });
+        } else if ('measure' in changes || 'perSide' in changes || 'equipment' in changes) {
+          // Cambian las casillas de las series (segundos, "por lado", lastre).
+          await redraw({ openDetailsFor: catalogId, openMuscle: saved.muscle });
         }
         return saved;
       },
@@ -170,10 +173,13 @@
   // Aviso al batir un récord al marcar ✓ (ver workouts.checkRecord).
   function celebrateRecord(record) {
     if (!record) return;
+    const side = record.perSide ? ' por lado' : '';
     const text = {
       weight: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg),
       set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps,
-      reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones',
+      reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones' + side,
+      ballast: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg) + ' de lastre',
+      hold: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás tiempo: ' + workouts.secondsText(record.seconds) + side,
       time: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás tiempo: ' + workouts.cardioValueText('time', record.seconds),
       distance: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás distancia: ' + workouts.cardioValueText('distance', record.distance),
       both: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + workouts.cardioValueText('time', record.seconds) + ' · ' + workouts.cardioValueText('distance', record.distance)

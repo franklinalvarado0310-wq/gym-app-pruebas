@@ -1225,7 +1225,9 @@
     const current = {
       muscle: (info && info.muscle) || null,
       musclePart: (info && info.musclePart) || null,
-      equipment: (info && info.equipment) || null
+      equipment: (info && info.equipment) || null,
+      measure: (info && info.measure) || 'reps',
+      perSide: Boolean(info && info.perSide)
     };
 
     const toggle = el('button', { class: 'tags-btn', type: 'button' });
@@ -1277,6 +1279,23 @@
       return { wrap, fill };
     }
 
+    // Dos o tres botones juntos, uno encendido (cómo se apunta). Al elegir
+    // otro se guarda y la pantalla se vuelve a dibujar (cambian las casillas).
+    function choiceField(field, label, sub, options) {
+      const buttons = options.map(o => el('button', {
+        class: 'segmented-btn' + (o.value === current[field] ? ' is-on' : ''), type: 'button',
+        'aria-pressed': String(o.value === current[field]),
+        onclick: () => {
+          if (o.value === current[field]) return;
+          run(() => actions.onUpdateDetails(ex.exerciseId, { [field]: o.value }));
+        }
+      }, o.text));
+      return el('div', { class: 'field choice-field' },
+        el('span', { text: label }),
+        el('span', { class: 'segmented', role: 'group', 'aria-label': label }, buttons),
+        sub ? el('span', { class: 'field-hint', text: sub }) : null);
+    }
+
     const partField = selectField('musclePart', 'Parte', [], 'Todo');
     const partDiagramSlot = el('div', { class: 'part-diagram-slot' });
     const editor = el('div', { class: 'details-editor' },
@@ -1284,6 +1303,8 @@
       partField.wrap,
       partDiagramSlot,
       selectField('equipment', 'Equipo', C.EQUIPMENT).wrap,
+      choiceField('measure', 'Se apunta en', 'Segundos: para aguantar una postura, como la plancha', [
+        { value: 'reps', text: 'Repeticiones' }, { value: 'time', text: 'Segundos' }]),
       el('button', {
         class: 'btn btn-secondary btn-block', type: 'button',
         onclick: () => { editor.hidden = true; }
@@ -1298,13 +1319,22 @@
 
   function exerciseCard({ ex, lastTime, info, openDetails, actions, run, onDetailsChanged }) {
     const details = detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged });
+    // Cómo se apunta: repeticiones o segundos (por tiempo); el peso es
+    // "lastre" (opcional) en los de peso corporal.
+    const timed = Boolean(info && info.measure === 'time');
+    const ballast = Boolean(info && info.equipment === 'bodyweight');
+    const amountField = timed ? 'seconds' : 'reps';
     const rows = ex.sets.map((set, index) => {
-      const repsInput = numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + (index + 1));
+      const n = index + 1;
+      const repsInput = timed
+        ? numberInput(set.seconds, 'numeric', 'Segundos de la serie ' + n)
+        : numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + n);
       // El peso se guarda en kilos y se ve en las unidades del perfil (kg o lb).
-      const kgInput = numberInput(set.kg, 'decimal', 'Peso de la serie ' + (index + 1) + ' en ' + U.get(), U.display);
+      const kgInput = numberInput(set.kg, 'decimal',
+        (ballast ? 'Lastre de la serie ' : 'Peso de la serie ') + n + ' en ' + U.get(), U.display);
 
       // Al terminar de escribir, se guarda y se muestra el número "limpio".
-      [[repsInput, 'reps'], [kgInput, 'kg']].forEach(([input, field]) => {
+      [[repsInput, amountField], [kgInput, 'kg']].forEach(([input, field]) => {
         input.addEventListener('change', async () => {
           const saved = await run(() => actions.onUpdateSet(ex.id, index, field, input.value));
           if (saved !== undefined) input.value = field === 'kg' ? U.display(saved) : W.displayNumber(saved);
@@ -1353,15 +1383,18 @@
       el('div', { class: 'exercise-info' },
         details.figure,
         el('div', { class: 'exercise-info-main' },
-          lastTimeLine(lastTime, 'Apunta tus series y pulsa ✓')
+          lastTimeLine(lastTime, timed ? 'Apunta los segundos y pulsa ✓'
+            : ballast ? 'Apunta tus repeticiones y pulsa ✓ (el lastre es opcional)'
+            : 'Apunta tus series y pulsa ✓')
         ),
         photoSlot({ ex, actions, run })
       ),
       noteField(ex, info, actions, run),
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
-            el('span', { text: 'Serie' }), el('span', { text: 'Reps' }),
-            el('span', { text: U.columnLabel() }), el('span'), el('span'))
+            el('span', { text: 'Serie' }),
+            el('span', { text: (timed ? 'Seg' : 'Reps') + (info && info.perSide ? '/lado' : '') }),
+            el('span', { text: ballast ? 'Lastre ' + U.get() : U.columnLabel() }), el('span'), el('span'))
         : null,
       rows,
       el('button', {
@@ -1740,8 +1773,11 @@
   // progress: ver workouts.getExerciseView (null si nunca se ha hecho).
 
   // Un valor de la gráfica en texto: "100 kg", "220,5 lb" o "15 reps".
+  // Por tiempo: "1 min 30 s"; por lado: "12 reps por lado".
   function progressValueText(progress, value) {
-    return progress.byReps ? value + ' reps' : U.format(value);
+    const side = progress.perSide ? ' por lado' : '';
+    if (progress.kind === 'time') return W.secondsText(value) + side;
+    return progress.byReps ? value + ' reps' + side : U.format(value);
   }
 
   function progressSection(progress) {
@@ -1760,9 +1796,12 @@
     } else {
       const weightChart = () => progressChart({
         points,
-        title: progress.byReps ? 'Repeticiones máximas por entreno' : 'Peso máximo por entreno (' + U.get() + ')',
+        title: (progress.kind === 'time' ? 'Más tiempo por entreno (segundos)'
+          : progress.byReps ? 'Repeticiones máximas por entreno'
+          : 'Peso máximo por entreno (' + U.get() + ')') + (progress.perSide && progress.kind !== 'weight' ? ', por lado' : ''),
         // Valores en las unidades que se ven (kg o lb).
-        shown: v => (progress.byReps ? v : U.fromKg(v)),
+        shown: v => (progress.kind === 'weight' ? U.fromKg(v) : v),
+        integer: progress.kind !== 'weight',
         text: v => progressValueText(progress, v)
       });
       const rm = progress.oneRm;
@@ -1810,14 +1849,21 @@
     return box;
   }
 
-  // Récords: peso máximo y mejor serie (o más repeticiones, en peso corporal).
+  // Récords: peso máximo y mejor serie; en peso corporal, más repeticiones
+  // y más lastre (si se ha usado); por tiempo, más tiempo.
   function recordCards(progress) {
     const r = progress.records;
     const card = recordCard;
     const setText = rec => U.format(rec.kg) + ' × ' + rec.reps;
+    const side = progress.perSide ? ' por lado' : '';
+    if (progress.kind === 'time') {
+      return el('div', { class: 'record-cards' },
+        card('Más tiempo', W.secondsText(r.maxTime.seconds) + side, r.maxTime.date));
+    }
     return el('div', { class: 'record-cards' },
       progress.byReps
-        ? card('Más repeticiones', r.maxReps.reps + ' reps', r.maxReps.date)
+        ? [card('Más repeticiones', r.maxReps.reps + ' reps' + side, r.maxReps.date),
+           r.maxBallast ? card('Más lastre', U.format(r.maxBallast.kg), r.maxBallast.date) : null]
         : [card('Peso máximo', U.format(r.maxWeight.kg), r.maxWeight.date),
            card('Mejor serie', setText(r.bestSet), r.bestSet.date),
            progress.oneRm ? oneRmCard(progress.oneRm.record) : null]);
