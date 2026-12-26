@@ -23,6 +23,7 @@
         '"+ Añadir serie" copia la serie anterior. La ✕ de la fila la borra.',
         'En los ejercicios por tiempo, como la Plancha, se apuntan segundos (Seg) en vez de repeticiones: 90 es minuto y medio. Para cambiar cómo se apunta un ejercicio, toca la línea de su músculo (✎) › "Se apunta en".',
         'En los ejercicios con tu peso corporal (Dominadas, Flexiones, Fondos…), la columna del peso es "Lastre": déjala vacía o apunta el peso que añades (cinturón, chaleco…).',
+        'En los ejercicios por lado (Zancadas, Remo a una mano…) la columna dice "Reps/lado": apunta las repeticiones de UN lado (si haces 10 con cada pierna, escribe 10).',
         'Encima de las series verás lo que hiciste la última vez en ese ejercicio.'
       ]
     },
@@ -32,6 +33,7 @@
         'Toca el nombre de un músculo para abrirlo. Debajo verás "Tus ejercicios" (los que ya has hecho) y "Recomendados".',
         'Toca el + para añadir uno. ¿No está? Escribe su nombre y toca "Añadir".',
         'La ⓘ de un recomendado te enseña qué músculos trabaja y cómo se hace.',
+        'Dentro de "Recomendados", los botones de "Equipo" (Máquina, Barra, Mancuernas…) enseñan solo los de ese equipo; "Todo" los enseña todos. El móvil recuerda lo que elijas.',
         '"Quitar" (en la tarjeta) lo quita del entreno de hoy. La ✕ de "Tus ejercicios" lo quita de tu lista; tus entrenos anteriores no se borran.'
       ]
     },

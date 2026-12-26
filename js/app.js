@@ -60,7 +60,10 @@
   async function showWorkout(id, options = {}) {
     const redraw = (opts = {}) => showWorkout(id, opts);
     const view = await workouts.getWorkoutView(id);
+    // Filtro de equipo de "Recomendados" (se recuerda en este móvil).
+    view.recEquipment = (await storage.getDeviceSettings()).recEquipment || null;
     ui.showWorkout(view, {
+      onRecEquipment: code => storage.setDeviceSetting('recEquipment', code),
       // muscle: la sección donde se añade (null = "Sin músculo").
       onAddExercise: async (name, muscle) => {
         const added = await workouts.addExercise(id, name, muscle);
@@ -176,7 +179,7 @@
     const side = record.perSide ? ' por lado' : '';
     const text = {
       weight: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg),
-      set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps,
+      set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps + side,
       reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones' + side,
       ballast: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg) + ' de lastre',
       hold: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás tiempo: ' + workouts.secondsText(record.seconds) + side,

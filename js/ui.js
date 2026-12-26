@@ -538,6 +538,29 @@
   //          onHideExercise(catalogId, name, isMachine) (quitarlo de "Tus ejercicios" / "Tus máquinas")
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions, recommended, sections } = view;
+    // Filtro de equipo de "Recomendados" (null = Todo), el mismo en todas
+    // las secciones; al cambiarlo se vuelven a dibujar sus listas.
+    let recEquip = C.EQUIPMENT.some(e => e.code === view.recEquipment) ? view.recEquipment : null;
+    const listUpdaters = [];
+    function setRecEquip(code) {
+      recEquip = code;
+      if (actions.onRecEquipment) actions.onRecEquipment(code);
+      listUpdaters.forEach(update => update());
+    }
+
+    // Botones "Equipo: Todo · Máquina · Barra…" encima de Recomendados: solo
+    // los equipos que hay en esa sección (y el elegido, aunque no haya).
+    function equipFilter(items) {
+      const present = C.EQUIPMENT.filter(e => e.code === recEquip || items.some(r => r.equipment === e.code));
+      if (present.length < 2 && !recEquip) return null;
+      const chip = (code, text) => el('button', {
+        class: 'equip-chip' + (recEquip === code ? ' is-on' : ''), type: 'button',
+        'aria-pressed': String(recEquip === code), onclick: () => { if (recEquip !== code) setRecEquip(code); }
+      }, text);
+      return el('div', { class: 'equip-filter', role: 'group', 'aria-label': 'Filtrar por equipo' },
+        el('span', { class: 'equip-filter-label', text: 'Equipo:' }),
+        chip(null, 'Todo'), present.map(e => chip(e.code, e.label)));
+    }
     const isCardioWorkout = workout.split === C.CARDIO;
     const hasCardioSection = sections.some(s => s.muscle === C.CARDIO);
     // "2 ejercicios" o, en un entreno solo de cardio, "2 máquinas".
@@ -812,12 +835,21 @@
         } else {
           // "Sin músculo": todos tus ejercicios, sin Recomendados.
           const mine = (section ? suggestions.filter(s => s.muscle === section) : suggestions).filter(match);
-          const recs = section ? recommended.filter(r => r.muscle === section && match(r)) : [];
+          // Recomendados: con el filtro de equipo (al escribir no se filtra:
+          // se busca en todos).
+          const allRecs = section ? recommended.filter(r => r.muscle === section && match(r)) : [];
+          const recs = typed || !recEquip ? allRecs : allRecs.filter(r => r.equipment === recEquip);
+          const equipName = recEquip ? C.equipmentLabel(recEquip) : '';
           main = [
             mine.length ? [listTitle('Tus ejercicios'), el('div', { class: 'suggestions' }, mine.map(s => myRow(s, section, !section)))] : null,
-            recs.length === 0 ? null
-              : typed ? [listTitle('Recomendados'), recGroups(recs, section)]
-              : recFold('Recomendados (' + recs.length + ')', recOpen(section), recToggle(section), recGroups(recs, section))
+            allRecs.length === 0 ? null
+              : typed ? [listTitle('Recomendados'), recGroups(allRecs, section)]
+              : recFold('Recomendados (' + (recs.length === allRecs.length ? allRecs.length : recs.length + ' de ' + allRecs.length) + ')',
+                  recOpen(section), recToggle(section), [
+                    equipFilter(allRecs),
+                    recs.length ? recGroups(recs, section)
+                      : el('p', { class: 'rec-empty', text: 'Ningún recomendado de ' + label.toLowerCase() + ' con ' + equipName.toLowerCase() + '. Toca "Todo" para verlos todos.' })
+                  ])
           ];
         }
         // Al escribir: también los que coinciden de otras secciones (se
@@ -838,6 +870,7 @@
             : null));
       }
       nameInput.addEventListener('input', update);
+      listUpdaters.push(update);
       update();
       return el('div', { class: 'add-exercise-box' }, form, lists);
     }
@@ -1305,6 +1338,8 @@
       selectField('equipment', 'Equipo', C.EQUIPMENT).wrap,
       choiceField('measure', 'Se apunta en', 'Segundos: para aguantar una postura, como la plancha', [
         { value: 'reps', text: 'Repeticiones' }, { value: 'time', text: 'Segundos' }]),
+      choiceField('perSide', 'Por lado', 'Sí: un brazo o una pierna cada vez; apuntas las de un lado', [
+        { value: false, text: 'No' }, { value: true, text: 'Sí' }]),
       el('button', {
         class: 'btn btn-secondary btn-block', type: 'button',
         onclick: () => { editor.hidden = true; }
@@ -1854,8 +1889,8 @@
   function recordCards(progress) {
     const r = progress.records;
     const card = recordCard;
-    const setText = rec => U.format(rec.kg) + ' × ' + rec.reps;
     const side = progress.perSide ? ' por lado' : '';
+    const setText = rec => U.format(rec.kg) + ' × ' + rec.reps + side;
     if (progress.kind === 'time') {
       return el('div', { class: 'record-cards' },
         card('Más tiempo', W.secondsText(r.maxTime.seconds) + side, r.maxTime.date));

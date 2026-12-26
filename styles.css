@@ -1044,3 +1044,14 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
 }
 .help-steps { margin: 0; padding: 0 16px 16px 40px; display: grid; gap: 10px; line-height: 1.5; }
 .help-steps li::marker { color: var(--accent); font-weight: 700; }
+
+/* Filtro de equipo de "Recomendados" (Todo · Máquina · Barra…) */
+.equip-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
+.equip-filter-label { color: var(--text-dim); font-size: 0.9rem; margin-right: 2px; }
+.equip-chip {
+  min-height: 40px; padding: 0 14px; border-radius: 20px;
+  border: 1px solid var(--surface-2); background: var(--bg); color: var(--text);
+  font: inherit; font-size: 0.9rem; cursor: pointer;
+}
+.equip-chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.rec-empty { color: var(--text-dim); font-size: 0.9rem; margin: 4px 2px 8px; }
