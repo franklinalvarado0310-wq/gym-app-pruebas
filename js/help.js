@@ -22,6 +22,7 @@
         'Al terminar la serie, toca ✓: la fila se pone verde y empieza el descanso.',
         '"+ Añadir serie" copia la serie anterior. La ✕ de la fila la borra.',
         'En los ejercicios por tiempo, como la Plancha, se apuntan segundos (Seg) en vez de repeticiones: 90 es minuto y medio. Para cambiar cómo se apunta un ejercicio, toca la línea de su músculo (✎) › "Se apunta en".',
+        'En los ejercicios con tu peso corporal (Dominadas, Flexiones, Fondos…), la columna del peso es "Lastre": déjala vacía o apunta el peso que añades (cinturón, chaleco…).',
         'Encima de las series verás lo que hiciste la última vez en ese ejercicio.'
       ]
     },
