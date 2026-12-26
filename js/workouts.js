@@ -195,7 +195,8 @@
   // copian (son de aquel día). El original no se toca. Devuelve el entreno nuevo.
   async function repeatWorkout(id) {
     const original = await getWorkout(id);
-    return storage.saveWorkout({
+    const newIds = new Map();
+    const copy = {
       date: todayISO(),
       name: original.name,
       notes: '',
@@ -212,9 +213,16 @@
           const { done, ...values } = ex.cardio;
           copy.cardio = values;
         }
+        // Superseries: las mismas parejas, con un código nuevo.
+        if (ex.superset) {
+          if (!newIds.has(ex.superset.id)) newIds.set(ex.superset.id, newSupersetId());
+          copy.superset = { id: newIds.get(ex.superset.id), order: ex.superset.order };
+        }
         return copy;
       })
-    });
+    };
+    fixSupersets(copy);
+    return storage.saveWorkout(copy);
   }
 
   // Músculos que ya tienen algún ejercicio en este entreno (según el catálogo).
@@ -320,6 +328,7 @@
           deletedWorkouts++;
         } else {
           workout.exercises = kept;
+          fixSupersets(workout);
           await storage.saveWorkout(workout);
         }
       }
@@ -1187,6 +1196,49 @@
   function removeExercise(workoutId, exerciseId) {
     return changeWorkout(workoutId, w => {
       w.exercises = w.exercises.filter(e => e.id !== exerciseId);
+      fixSupersets(w);   // el otro de su superserie queda suelto
+    });
+  }
+
+  // ---------- Superseries: dos ejercicios de pesas seguidos, sin descanso ----------
+
+  const newSupersetId = () => 'g_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  // Quita la marca de superserie a los ejercicios que se han quedado sin pareja
+  // (una superserie es siempre de 2).
+  function fixSupersets(workout) {
+    const count = new Map();
+    workout.exercises.forEach(e => { if (e.superset) count.set(e.superset.id, (count.get(e.superset.id) || 0) + 1); });
+    workout.exercises.forEach(e => { if (e.superset && count.get(e.superset.id) !== 2) delete e.superset; });
+  }
+
+  // El otro ejercicio de la superserie de "ex" en este entreno (o null).
+  function supersetPartner(workout, ex) {
+    if (!ex || !ex.superset) return null;
+    return workout.exercises.find(e => e !== ex && e.superset && e.superset.id === ex.superset.id) || null;
+  }
+
+  // Une dos ejercicios de pesas en una superserie: firstId es el 1.º (se
+  // hace primero, sin descanso después) y secondId el 2.º.
+  function linkSuperset(workoutId, firstId, secondId) {
+    return changeWorkout(workoutId, w => {
+      const a = findExercise(w, firstId), b = findExercise(w, secondId);
+      if (!a || !b || a === b) throw new Error('No se ha encontrado el ejercicio.');
+      if (a.cardio || b.cardio) throw new Error('Las superseries son solo de ejercicios de pesas.');
+      if (a.superset || b.superset) throw new Error('Ese ejercicio ya está en una superserie.');
+      const id = newSupersetId();
+      a.superset = { id, order: 1 };
+      b.superset = { id, order: 2 };
+    });
+  }
+
+  // Separa la superserie del ejercicio (los dos quedan sueltos).
+  function unlinkSuperset(workoutId, exerciseId) {
+    return changeWorkout(workoutId, w => {
+      const ex = findExercise(w, exerciseId);
+      const partner = supersetPartner(w, ex);
+      if (ex) delete ex.superset;
+      if (partner) delete partner.superset;
     });
   }
 
@@ -1265,6 +1317,9 @@
     deleteWorkouts,
     deleteIfEmpty,
     cleanOldEmpty,
+    linkSuperset,
+    unlinkSuperset,
+    supersetPartner,
     workoutHasData,
     fixNames,
     saveNote,

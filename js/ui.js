@@ -689,6 +689,13 @@
         : null
     );
 
+    // Superserie de un ejercicio: { order (1 o 2), partnerId, partnerName } o null.
+    function supersetInfo(ex) {
+      if (!ex.superset) return null;
+      const partner = workout.exercises.find(e => e.id !== ex.id && e.superset && e.superset.id === ex.superset.id);
+      return partner ? { order: ex.superset.order, partnerId: partner.id, partnerName: partner.name } : null;
+    }
+
     // Una sección por músculo: se abre y se cierra tocando su nombre.
     function muscleSection(section) {
       const key = sectionKey(section.muscle);
@@ -711,6 +718,7 @@
                 lastTime: lastTimes[ex.id],
                 info: details[ex.exerciseId],
                 openDetails: ex.exerciseId === options.openDetailsFor,
+                superset: supersetInfo(ex),
                 actions,
                 run,
                 onDetailsChanged
@@ -1163,6 +1171,32 @@
     return box.content.firstChild;
   }
 
+  // Dibujo de una cadena (dos eslabones) para las superseries, del color
+  // del texto que lo rodea (como el cronómetro; sin emoji).
+  const CHAIN_SVG = '<svg class="chain-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    + 'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<g transform="rotate(-45 12 12)"><rect x="1.5" y="8.5" width="12" height="7" rx="3.5"/>'
+    + '<rect x="10.5" y="8.5" width="12" height="7" rx="3.5"/></g></svg>';
+  function chainIcon() {
+    const box = document.createElement('template');
+    box.innerHTML = CHAIN_SVG;   // texto fijo nuestro, nunca datos del usuario
+    return box.content.firstChild;
+  }
+
+  // Baja (o sube) hasta la tarjeta de un ejercicio del entreno y la resalta
+  // un momento. Si su músculo está cerrado, lo abre.
+  function scrollToExercise(exId) {
+    const card = [...document.querySelectorAll('.card.exercise')].find(c => c.dataset.exId === exId);
+    if (!card) return;
+    const section = card.closest('details');
+    if (section && !section.open) section.open = true;
+    const top = card.getBoundingClientRect().top + window.scrollY - 76;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    card.classList.remove('flash');
+    void card.offsetWidth;   // para que el resaltado vuelva a empezar
+    card.classList.add('flash');
+  }
+
   // Panel de ⏱: elegir el tiempo de descanso antes de empezar.
   // seconds: tiempo propuesto (el último de este ejercicio).
   // limits: { presets, step, min, max }.
@@ -1368,7 +1402,8 @@
     return { toggle, editor, figure };
   }
 
-  function exerciseCard({ ex, lastTime, info, openDetails, actions, run, onDetailsChanged }) {
+  // superset: { order, partnerId, partnerName } si está en una superserie.
+  function exerciseCard({ ex, lastTime, info, openDetails, superset, actions, run, onDetailsChanged }) {
     const details = detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged });
     // Cómo se apunta: repeticiones o segundos (por tiempo); el peso es
     // "lastre" (opcional) en los de peso corporal.
@@ -1441,7 +1476,20 @@
     // Arriba, a todo lo ancho (para que quepan en un móvil estrecho): el
     // nombre (abre "Ver ejercicio") y, debajo, músculo y equipo (✎ los cambia).
     // ⏱ Descanso y Quitar van en la última fila de la tarjeta.
-    return el('section', { class: 'card exercise' },
+    // Superserie: etiqueta arriba ("Superserie · 1.º con Remo", tocarla lleva
+    // al otro) y "Separar".
+    const supersetLabel = superset
+      ? el('div', { class: 'superset-label' },
+          el('button', {
+            class: 'superset-go', type: 'button', onclick: () => scrollToExercise(superset.partnerId)
+          }, chainIcon(), el('span', { text: 'Superserie · ' + superset.order + '.º con ' + superset.partnerName })),
+          el('button', {
+            class: 'link-btn superset-split', type: 'button',
+            onclick: () => run(() => actions.onUnlink(ex.id))
+          }, 'Separar'))
+      : null;
+    return el('section', { class: 'card exercise' + (superset ? ' in-superset' : ''), 'data-ex-id': ex.id },
+      supersetLabel,
       el('h3', { class: 'card-title exercise-name' },
         el('button', {
           class: 'title-link', type: 'button', 'aria-label': 'Ver ejercicio: ' + ex.name,
@@ -1476,6 +1524,11 @@
           class: 'btn btn-secondary rest-start', type: 'button', 'aria-label': 'Empezar descanso',
           onclick: () => actions.onStartRest(ex.exerciseId, ex.name)
         }, stopwatchIcon(), el('span', { text: 'Descanso' })),
+        // Unir con otro ejercicio en una superserie (si aún no lo está).
+        superset ? null : el('button', {
+          class: 'btn btn-secondary superset-start', type: 'button', 'aria-label': 'Unir en superserie',
+          onclick: () => run(() => actions.onLink(ex.id, ex.name))
+        }, chainIcon(), el('span', { text: 'Unir' })),
         removeButton(ex, actions, run))
     );
   }
@@ -2551,5 +2604,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showHelp, showWelcome, showToast, restBar, restPicker, showError, ask, forgetPhotos };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showHelp, scrollToExercise, showWelcome, showToast, restBar, restPicker, showError, ask, forgetPhotos };
 })();

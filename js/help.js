@@ -45,7 +45,8 @@
         'El botón "⏱ Descanso" de cada ejercicio abre un panel para elegir el tiempo y tocar "Comenzar". Cada ejercicio recuerda su último tiempo.',
         'En la barra de abajo, −15 y +15 cambian el tiempo y "Saltar" quita el descanso.',
         'Al terminar suenan tres pitidos. Si no quieres que empiece solo: Ajustes › Descanso › "Empezar al marcar una serie" en No.',
-        'Deja la pantalla encendida durante el descanso: con el móvil bloqueado puede que no suene.'
+        'Deja la pantalla encendida durante el descanso: con el móvil bloqueado puede que no suene.',
+        'Superserie: dos ejercicios seguidos, sin descansar entre ellos. Toca "Unir" (el dibujo de la cadena) en el primero y elige el segundo. Al tocar ✓ en el 1.º no hay descanso y la app te lleva al 2.º; al tocar ✓ en el 2.º, descansas. "Separar" los deja sueltos otra vez.'
       ]
     },
     {

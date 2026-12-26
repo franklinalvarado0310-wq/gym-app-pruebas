@@ -117,11 +117,50 @@
       onRemoveSet: async (exId, index) => { await workouts.removeSet(id, exId, index); await redraw(); },
       // ✓ de una serie. Al marcarla, el descanso empieza al momento (sin
       // panel) con el último tiempo de ese ejercicio. Desmarcar no hace más.
+      // En una superserie, el ✓ del 1.º no empieza el descanso: lleva al 2.º.
       onToggleSetDone: async (exId, index, catalogId) => {
         const done = await workouts.toggleSetDone(id, exId, index);
-        if (done && timer.getSettings().restAuto) timer.start(await timer.secondsFor(catalogId));
-        if (done) celebrateRecord(await workouts.checkRecord(id, exId, index));
+        if (done) {
+          const workout = await workouts.getWorkout(id);
+          const ex = workout.exercises.find(e => e.id === exId);
+          const partner = workouts.supersetPartner(workout, ex);
+          if (partner && ex.superset.order === 1) {
+            ui.showToast('Sin descanso: sigue con ' + partner.name);
+            ui.scrollToExercise(partner.id);
+          } else if (timer.getSettings().restAuto) {
+            timer.start(await timer.secondsFor(catalogId));
+          }
+          celebrateRecord(await workouts.checkRecord(id, exId, index));
+        }
         return done;
+      },
+      // "Unir": elige el otro ejercicio de pesas de este entreno (el que se
+      // hace justo después, sin descanso).
+      onLink: async (exId, name) => {
+        const workout = await workouts.getWorkout(id);
+        const candidates = workout.exercises.filter(e => e.id !== exId && !e.cardio && !e.superset);
+        if (candidates.length === 0) {
+          await ui.ask({
+            title: 'Superserie',
+            message: 'Una superserie son dos ejercicios seguidos, sin descansar entre ellos. Añade antes otro ejercicio de pesas a este entreno.',
+            buttons: [{ label: 'Entendido', value: true, kind: 'primary', focus: true }]
+          });
+          return;
+        }
+        const chosen = await ui.ask({
+          title: 'Unir en superserie',
+          message: 'Elige el ejercicio que harás justo después de ' + name + ', sin descansar entre los dos.',
+          buttons: [...candidates.map(c => ({ label: c.name, value: c.id })), { label: 'Cancelar', value: null, focus: true }]
+        });
+        if (!chosen) return;
+        await workouts.linkSuperset(id, exId, chosen);
+        await redraw();
+        ui.showToast('Superserie: ' + name + ' y ' + candidates.find(c => c.id === chosen).name);
+      },
+      onUnlink: async (exId) => {
+        await workouts.unlinkSuperset(id, exId);
+        await redraw();
+        ui.showToast('Superserie separada');
       },
       // Al cambiar un número no hace falta redibujar (así no se pierde el cursor).
       onUpdateSet: (exId, index, field, raw) => workouts.updateSet(id, exId, index, field, raw),
