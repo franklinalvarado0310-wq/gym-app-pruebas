@@ -1,0 +1,1035 @@
+/* ===== Colores y medidas =====
+   Tema oscuro (el de siempre). El tema claro cambia solo los colores, más
+   abajo; theme.js pone data-theme="light" o "dark" en <html>. */
+:root {
+  --scheme: dark;       /* para los controles del navegador (calendario, desplegables) */
+  --bg: #121417;
+  --surface: #1e2227;
+  --surface-2: #2a2f36;
+  --text: #f1f3f5;
+  --text-dim: #9aa3ad;
+  --accent: #3ddc84;
+  --accent-text: #0b1a10;
+  --danger: #ff5c5c;
+  --warning: #f5c542;   /* amarillo de aviso (p. ej. "hace tiempo que no haces copia") */
+  --note: #ffd166;      /* notas amarillas de los formularios */
+  /* Figura del cuerpo */
+  --zone: #3d444d;      /* músculo sin marcar */
+  --figure-on: #3ddc84; /* músculo con ejercicios */
+  --planned: #23824f;   /* verde apagado (músculos sin ejercicios) */
+  /* "Tu semana" (portada): gris 0 series, verde suave 1–9, verde fuerte 10 o más.
+     Propios, para que los tres se distingan bien en cada tema. */
+  --week-none: #3d444d;
+  --week-soft: #26a35f;
+  --week-strong: #3ddc84;
+  --week-picked: var(--text);   /* borde del músculo tocado en "Tu semana" */
+  /* Figura pequeña de la tarjeta del ejercicio (en oscuro, como las demás) */
+  --card-zone: var(--zone);
+  --card-base: var(--surface-2);
+  /* Figura de "Ver ejercicio": los mismos colores que las imágenes de los ejercicios */
+  --muscle-main: #e5262b;   /* rojo intenso: músculo principal */
+  --muscle-second: #ffb074; /* naranja claro: secundarios */
+  /* Partes en los dibujos de detalle: apagado (las demás) y fuerte (la elegida) */
+  --part-1: #30634d;    /* verde: anterior / superior / dorsales */
+  --part-2: #675c3a;    /* amarillo: lateral / medio / espalda media */
+  --part-3: #355272;    /* azul: posterior / inferior */
+  --part-2-on: #f5c542;
+  --part-3-on: #4da3ff;
+  --radius: 14px;
+  --tap: 56px; /* altura mínima de los botones, cómoda para el dedo */
+}
+
+/* Tema claro: fondo casi blanco; verdes más oscuros para que se lean bien */
+:root[data-theme="light"] {
+  --scheme: light;
+  --bg: #f2f4f7;
+  --surface: #ffffff;
+  --surface-2: #e3e7ec;
+  --text: #14171b;
+  --text-dim: #5b6570;
+  --accent: #12884a;
+  --accent-text: #ffffff;
+  --danger: #d32f2f;
+  --warning: #b7791f;
+  --note: #9a6700;
+  --zone: #c6ccd3;
+  --figure-on: #1fb562;
+  --planned: #a3dfbb;
+  --week-none: #dde1e6;   /* de claro a oscuro: gris, verde suave, verde fuerte */
+  --week-soft: #5ec48c;
+  --week-strong: #16964d; /* verde de verdad, sin parecer negro */
+  --week-picked: #5b6470; /* borde del músculo tocado (con --text el verde parecía negro) */
+  /* Figura pequeña de la tarjeta del ejercicio: algo más marcada sobre el blanco */
+  --card-zone: #b4bcc5;
+  --card-base: #d3d8de;
+  --muscle-main: #d11a20;
+  --muscle-second: #ffb074;
+  --part-1: #bfe3cd;
+  --part-2: #efe0b0;
+  --part-3: #c3d6ee;
+  --part-2-on: #e0a800;
+  --part-3-on: #2f80e0;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 18px;
+  line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===== Barra superior ===== */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  padding: calc(12px + env(safe-area-inset-top)) 20px 12px;
+  border-bottom: 1px solid var(--surface-2);
+}
+/* Mismo ancho que el contenido, para que el título quede alineado con él */
+.topbar h1 { max-width: 600px; margin: 0 auto; font-size: 1.5rem; }
+/* En la app: título a la izquierda y ⚙️ a la derecha */
+.topbar-inner { max-width: 600px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar-inner h1 { margin: 0; }
+.settings-btn {
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; border-radius: 50%;
+  color: var(--text); text-decoration: none;
+}
+.settings-btn svg { width: 26px; height: 26px; }
+.settings-btn:active { background: var(--surface-2); }
+/* Título con el icono pequeño de la app a la izquierda */
+.brand { display: flex; align-items: center; gap: 10px; width: fit-content; color: inherit; text-decoration: none; }
+.brand-icon { width: 1.4em; height: 1.4em; flex: none; color: var(--accent); }
+
+/* ===== Contenido ===== */
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.section-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 28px 0 12px;
+}
+
+/* ===== Botones ===== */
+.btn {
+  min-height: var(--tap);
+  padding: 0 20px;
+  border: none;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn:active { transform: scale(0.98); }
+.btn-block { width: 100%; }
+.btn-primary { background: var(--accent); color: var(--accent-text); font-size: 1.15rem; }
+.btn-secondary { background: var(--surface-2); color: var(--text); }
+.btn-danger { background: var(--danger); color: #fff; }
+
+/* ===== Listas y tarjetas ===== */
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  min-height: var(--tap);
+}
+.card-title { font-size: 1.15rem; font-weight: 600; }
+.card-sub { color: var(--text-dim); font-size: 0.95rem; margin-top: 4px; }
+
+.empty-hint { color: var(--text-dim); text-align: center; font-size: 0.95rem; }
+
+/* ===== Formularios ===== */
+.screen-title { margin: 0 0 20px; font-size: 1.3rem; }
+
+.form { display: grid; gap: 18px; }
+
+.field { display: grid; gap: 6px; }
+.field span { color: var(--text-dim); font-size: 0.95rem; }
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 12px 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  font: inherit;
+  color-scheme: var(--scheme);
+}
+.field textarea { resize: vertical; }
+.field input:focus,
+.field textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.form-error { color: var(--danger); margin: 0; }
+.form-error:empty { display: none; }
+.form-note { color: var(--note); margin: -8px 0 0; font-size: 0.95rem; }
+.form-note:empty { display: none; }
+
+/* Botones redondeados que se encienden y apagan (división y músculos) */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--surface-2);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.chip-on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+
+/* Botón secundario de borde discontinuo ("+ Añadir otro músculo") */
+.link-btn {
+  justify-self: start;
+  min-height: 44px;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--accent);
+  border: 1px dashed var(--accent);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.form-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+
+/* ===== Lista: título con el botón "Seleccionar" y modo selección ===== */
+.list-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 12px; }
+.list-header .section-title { margin: 0; }
+.card-select {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  border: 2px solid transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.card-chosen { border-color: var(--danger); }
+.check {
+  flex: none; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid var(--text-dim); display: grid; place-items: center;
+  font-weight: 700; color: #fff;
+}
+.card-chosen .check { background: var(--danger); border-color: var(--danger); }
+.card-body { min-width: 0; }
+.select-bar {
+  position: sticky; bottom: 0; margin: 20px -20px -20px;
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  background: var(--bg); border-top: 1px solid var(--surface-2);
+}
+.btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+.btn-danger:disabled { background: var(--surface-2); color: var(--text-dim); opacity: 1; }
+
+/* ===== Tarjeta que se puede pulsar ===== */
+.card-link { display: block; color: inherit; text-decoration: none; }
+.card-link:active { background: var(--surface-2); }
+
+/* ===== Detalle de un entreno ===== */
+.detail-header { margin-bottom: 20px; }
+.detail-header .screen-title { margin: 8px 0 2px; }
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.repeat-btn { margin-top: 14px; }
+.detail-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: 12px; font-size: 0.95rem; }
+/* Cada botón en una sola línea; si no caben, pasan a la fila de abajo */
+.detail-nav a, .detail-nav button { white-space: nowrap; }
+.detail-actions { display: flex; align-items: center; gap: 14px; }
+.detail-actions .text-btn { padding: 0 4px; }
+.delete-workout { margin-top: 40px; }
+.notes { color: var(--text-dim); white-space: pre-wrap; margin: 10px 0 0; }
+
+.exercise { display: grid; gap: 10px; }
+.exercise-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.exercise-head .card-title { margin: 0; }
+/* Nombre del ejercicio (pesas): a todo lo ancho, arriba de la tarjeta */
+.exercise-name { margin: 0; line-height: 1.3; }
+
+/* Fila de una serie: número | reps | kg | hecha (✓) | quitar */
+.set-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 1fr 48px 36px;
+  gap: 4px;
+  align-items: center;
+}
+.set-head { color: var(--text-dim); font-size: 0.85rem; }
+/* "Serie", "Reps" y "Kg", centrados encima de su columna */
+.set-head span { text-align: center; }
+.set-num { text-align: center; color: var(--text-dim); font-weight: 600; }
+
+.num-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--surface-2);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 1.2rem;
+  text-align: center;
+}
+.num-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Bloque de cardio: tiempo a todo lo ancho y las demás casillas de dos en dos */
+.cardio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; }
+.cardio-field { display: grid; gap: 4px; min-width: 0; }
+.cardio-time { grid-column: 1 / -1; }
+/* Títulos centrados encima de su casilla (como en las series) */
+.cardio-label { color: var(--text-dim); font-size: 0.85rem; text-align: center; }
+/* Tiempo: "[25] min [00] s", centrado debajo de "Tiempo" */
+.cardio-time-inputs { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.cardio-time-inputs .num-input { width: 80px; }
+.cardio-unit { color: var(--text-dim); margin-right: 8px; }
+.cardio-unit:last-child { margin-right: 0; }
+/* Pregunta con una casilla para escribir (p. ej. "Otra máquina de cardio") */
+.modal-form { display: grid; gap: 14px; }
+
+.icon-btn {
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.icon-btn:active { background: var(--surface-2); }
+
+.text-btn {
+  min-height: 44px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.text-btn.danger { color: var(--danger); }
+.text-btn.accent { color: var(--accent); }
+
+/* ===== Aviso con preguntas (en vez de la ventana del navegador) ===== */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50; /* por encima de la foto en grande */
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(0, 0, 0, 0.65);
+}
+.modal {
+  width: 100%; max-width: 420px;
+  padding: 22px 20px 20px;
+  background: var(--surface); border: 1px solid var(--surface-2); border-radius: var(--radius);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+.modal-title { margin: 0 0 8px; font-size: 1.25rem; }
+.modal-text { margin: 0 0 20px; color: var(--text-dim); white-space: pre-line; }
+.modal-actions { display: grid; gap: 10px; }
+/* Enlaces del final del entreno: "+ Añadir otro músculo" y "+ Añadir cardio" */
+.workout-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+/* Panel "Añadir cardio": la lista de máquinas se desplaza si no cabe */
+.machine-pick { display: grid; gap: 12px; max-height: calc(100vh - 40px); grid-template-rows: auto 1fr auto; }
+.machine-pick .modal-title { margin: 0; }
+.machine-pick-list { overflow-y: auto; min-height: 0; padding-bottom: 2px; }
+.machine-pick-list .machine-lists > .list-title:first-child { margin-top: 0; }
+
+.add-exercise { margin-top: 24px; }
+
+/* ===== Entreno organizado por músculo ===== */
+.muscle-sections { display: grid; gap: 14px; margin-top: 24px; }
+.muscle-section { border: 1px solid var(--surface-2); border-radius: var(--radius); }
+.muscle-head {
+  display: flex; align-items: center; gap: 12px;
+  min-height: var(--tap); padding: 10px 16px;
+  cursor: pointer; list-style: none;
+}
+.muscle-head::-webkit-details-marker { display: none; }
+/* Flecha que gira al abrir */
+.muscle-head::before {
+  content: '›'; flex: none; width: 1em; font-size: 1.4rem; line-height: 1;
+  color: var(--accent); transition: transform 0.15s;
+}
+.muscle-section[open] > .muscle-head::before { transform: rotate(90deg); }
+.muscle-name { font-size: 1.15rem; font-weight: 700; flex: 1; }
+.muscle-count { color: var(--text-dim); font-size: 0.9rem; }
+.muscle-body { display: grid; gap: 12px; padding: 0 10px 14px; }
+.muscle-body .add-exercise { margin-top: 4px; }
+.muscle-sections + .link-btn { margin-top: 16px; display: inline-flex; align-items: center; text-decoration: none; }
+
+/* "Recomendados (N)": lista plegable dentro de cada músculo */
+.rec-section { border-top: 1px dashed var(--surface-2); padding-top: 4px; }
+.rec-head {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 4px 6px;
+  color: var(--accent); font-weight: 600; cursor: pointer; list-style: none;
+}
+.rec-head::-webkit-details-marker { display: none; }
+.rec-head::before { content: '+'; width: 1em; text-align: center; font-size: 1.3rem; line-height: 1; }
+.rec-section[open] > .rec-head::before { content: '−'; }
+.rec-group { margin-top: 12px; }
+.rec-group-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.95rem; }
+/* Puntito con el color de la parte (como en los dibujos de detalle) */
+.rec-group-title::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--text-dim); }
+.rec-color-1::before { background: var(--accent); }
+.rec-color-2::before { background: var(--part-2-on); }
+.rec-color-3::before { background: var(--part-3-on); }
+.rec-group .suggestions { margin-top: 8px; }
+
+/* Aviso corto abajo ("Fondos se ha guardado en Tríceps") */
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 20;
+  transform: translate(-50%, 20px); max-width: calc(100% - 40px);
+  padding: 12px 18px; border-radius: var(--radius);
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--accent);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+}
+.toast-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* Músculo y equipo */
+/* Músculo y equipo del ejercicio ("Pecho (superior) · Barra  ✎"), debajo
+   del nombre: rectángulo redondeado con el texto a la izquierda. */
+.tags-btn {
+  justify-self: start;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: none;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.tags-btn.tags-empty {
+  background: transparent;
+  color: var(--accent);
+  border: 1px dashed var(--accent);
+}
+.details-editor {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: var(--radius);
+}
+.select {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  font: inherit;
+  color-scheme: var(--scheme);
+}
+.select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Figura + músculo/equipo + "última vez" (en cada ejercicio) */
+.exercise-info { display: flex; align-items: center; gap: 14px; }
+.exercise-info-main { flex: 1; min-width: 0; display: grid; gap: 10px; }
+
+/* "Última vez" dentro de cada ejercicio */
+/* "Última vez" y la ayuda de la primera vez: texto pequeño gris, sin fondo
+   ni borde (no debe parecer una casilla de escribir) */
+.last-time {
+  display: grid;
+  gap: 2px;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.last-time-label { color: var(--text-dim); font-size: 0.8rem; }
+
+/* "Nota de la máquina": casilla pequeña (esta sí es para escribir) */
+.note-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--surface-2);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.95rem;
+}
+.note-input::placeholder { color: var(--text-dim); opacity: 0.7; }
+.note-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Sugerencias de ejercicios */
+.suggestions { display: grid; gap: 8px; margin-top: 10px; }
+.suggestion {
+  display: grid;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: 10px 14px;
+  text-align: left;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
+.suggestion:active { background: var(--surface-2); }
+.suggestion-name { font-weight: 600; }
+.suggestion-last { color: var(--text-dim); font-size: 0.85rem; }
+.inline-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+
+/* ===== Ajustes ===== */
+.settings-group .section-title { margin: 24px 0 8px; }
+/* Cada grupo es una tarjeta con filas separadas por una línea fina */
+.settings-card { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.settings-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: var(--tap); padding: 12px 18px;
+  background: none; border: none; color: inherit; font: inherit; text-align: left; text-decoration: none;
+}
+.settings-row + .settings-row,
+.settings-row + .settings-note { border-top: 1px solid var(--surface-2); }
+button.settings-row, a.settings-row { cursor: pointer; }
+button.settings-row:active, a.settings-row:active { background: var(--surface-2); }
+.settings-row-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.settings-row-label { font-weight: 600; }
+.settings-row-label.danger { color: var(--danger); }
+.settings-row-sub { color: var(--text-dim); font-size: 0.9rem; }
+.settings-row-value { color: var(--text-dim); }
+.settings-row-value.warn { color: var(--warning); font-weight: 600; }
+/* Filas con casilla (Perfil) */
+.settings-field { cursor: text; justify-content: space-between; }
+.settings-input-wrap { display: flex; align-items: center; gap: 8px; }
+.settings-input {
+  width: 5.5em; min-height: 44px; padding: 8px 12px;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--surface-2); border-radius: 10px;
+  font: inherit; text-align: right;
+}
+.settings-input-wide { width: 10em; text-align: left; }
+.settings-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.settings-input-suffix { color: var(--text-dim); min-width: 1.6em; }
+/* Filas con botones juntos (kg / lb; tema) */
+.settings-choice { justify-content: space-between; }
+.settings-choice-wide { flex-direction: column; align-items: stretch; gap: 10px; }
+.settings-choice-wide .segmented { width: 100%; }
+.settings-choice-wide .segmented-btn { flex: 1; padding: 0 6px; }
+/* Dos o tres botones juntos, uno encendido */
+.segmented { display: flex; flex: none; padding: 3px; background: var(--bg); border-radius: 12px; border: 1px solid var(--surface-2); }
+.segmented-btn {
+  min-width: 52px; min-height: 40px; padding: 0 12px;
+  background: none; border: none; border-radius: 9px;
+  color: var(--text-dim); font: inherit; font-weight: 600; cursor: pointer;
+}
+.segmented-btn.is-on { background: var(--accent); color: var(--accent-text); }
+.settings-error:empty { display: none; }
+.settings-error { margin: 8px 4px 0; }
+
+/* Saludo de la portada ("Hola, Franklin") */
+.home-greeting { margin: 0 0 16px; font-size: 1.5rem; }
+
+/* Aviso de la portada: hace tiempo que no se hace copia de seguridad */
+.backup-banner {
+  margin-bottom: 8px; padding: 14px 16px;
+  background: var(--surface); border-radius: var(--radius);
+  border-left: 4px solid var(--warning);
+}
+.backup-banner-text { margin: 0 0 12px; color: var(--text-dim); font-size: 0.95rem; line-height: 1.45; }
+.backup-banner-text strong { display: block; color: var(--text); font-size: 1rem; margin-bottom: 2px; }
+.settings-row-arrow { color: var(--text-dim); font-size: 1.5rem; line-height: 1; }
+.settings-note { padding: 14px 18px; color: var(--text-dim); font-size: 0.9rem; line-height: 1.5; }
+.settings-note strong { color: var(--text); }
+
+/* ===== Figura del cuerpo (body.js) ===== */
+.body-figure { display: flex; justify-content: center; gap: 20px; }
+.body-svg { display: block; width: auto; }
+.body-base { fill: var(--surface-2); }
+.body-zone { fill: var(--zone); stroke: var(--bg); stroke-width: 0.8; }
+.body-zone.is-on { fill: var(--figure-on); }
+/* Verde apagado: elegido para el entreno pero aún sin ejercicios. Tiene que
+   distinguirse bien del gris (--zone) y del verde fuerte. */
+.body-zone.is-planned { fill: var(--planned); }
+/* En "Ver ejercicio": principal en rojo y secundarios en naranja claro (también la leyenda). */
+.exercise-muscles .body-zone.is-on { fill: var(--muscle-main); }
+.exercise-muscles .body-zone.is-planned { fill: var(--muscle-second); }
+.exercise-muscles .legend-dot.legend-on { background: var(--muscle-main); }
+.exercise-muscles .legend-dot.legend-planned { background: var(--muscle-second); }
+.body-side { display: grid; justify-items: center; gap: 4px; }
+.body-caption { color: var(--text-dim); font-size: 0.75rem; line-height: 1; }
+.body-svg .body-base, .part-svg .body-base { stroke: var(--bg); stroke-width: 0.12; }
+.body-svg .body-zone, .part-svg .body-zone { stroke-width: 0.12; }
+.body-seam { stroke: var(--bg); stroke-width: 0.16; }   /* corte hecho a mano en un trozo */
+.body-figure-both .body-svg { height: 190px; }   /* resumen del entreno */
+.body-figure-front .body-svg,
+.body-figure-back .body-svg { height: 140px; }   /* figura de cada ejercicio */
+/* Figura pequeña de la tarjeta: grises propios (en claro, más marcados) */
+.exercise-figure .body-zone { fill: var(--card-zone); }
+.exercise-figure .body-base { fill: var(--card-base); }
+.exercise-figure .body-zone.is-planned { fill: var(--planned); }
+.exercise-figure .body-zone.is-on { fill: var(--figure-on); }
+/* Dibujo de detalle de las partes: zoom de la figura sobre el músculo */
+.part-diagram { display: flex; justify-content: center; gap: 12px; }
+/* Ocupa el ancho disponible (sin pasar de 300px de alto) */
+.part-svg { display: block; width: 100%; height: auto; max-height: 300px; }
+.part-diagram .body-side { flex: 1 1 0; min-width: 0; }   /* frente y espalda juntos (hombro) */
+/* Colores de las partes: fuerte = elegida, apagado = las demás.
+   Los apagados son el mismo tono mezclado con el gris (opacos, para que
+   no se vea lo de debajo). */
+.part-zone { stroke: var(--bg); stroke-width: 0.12; }
+.part-color-1 { fill: var(--part-1); }
+.part-color-2 { fill: var(--part-2); }
+.part-color-3 { fill: var(--part-3); }
+.part-color-1.is-on { fill: var(--figure-on); }
+.part-color-2.is-on { fill: var(--part-2-on); }
+.part-color-3.is-on { fill: var(--part-3-on); }
+/* Figura resumen arriba de un entreno */
+.workout-summary {
+  margin-top: 14px;
+  padding: 12px 0 10px;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+
+/* ===== Créditos (creditos.html) ===== */
+.credits p { margin: 0 0 12px; line-height: 1.5; }
+.credits a { color: var(--accent); }
+.credits .text-btn { display: inline-flex; align-items: center; padding: 0; text-decoration: none; }
+.credits .section-title { margin-top: 24px; }
+.license-text {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  white-space: pre-wrap;   /* el texto se ajusta al ancho del móvil */
+  overflow-wrap: anywhere;
+}
+/* Enlace a Créditos al pie de la lista de entrenos */
+.credits-link { margin: 28px 0 4px; text-align: center; }
+.credits-link a { color: var(--text-dim); font-size: 0.9rem; }
+
+/* Leyenda de la figura resumen del entreno */
+.summary-legend {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+.legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+.legend-dot.legend-planned { margin-left: 12px; background: var(--planned); }
+.legend-dot.legend-on { background: var(--figure-on); }
+
+/* ===== Portada: botones de división (ui.js, showHome) ===== */
+.home-title { margin: 4px 0 12px; }
+.split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.split-tile {
+  display: grid; justify-items: center; align-content: start; gap: 4px;
+  padding: 12px 8px 10px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--surface-2); border-radius: var(--radius);
+  font: inherit; cursor: pointer;
+}
+.split-tile:active { background: var(--surface-2); transform: scale(0.98); }
+.split-tile .body-figure { gap: 10px; }
+.split-tile .body-figure-both .body-svg { height: 132px; }
+.split-tile .body-caption { display: none; }   /* sin "Frente"/"Espalda": no cabe */
+.split-tile-name { font-weight: 600; font-size: 1.05rem; line-height: 1.2; text-align: center; }
+.split-tile-ago { color: var(--text-dim); font-size: 0.8rem; line-height: 1.2; }
+/* Dibujo de Cardio (corazón) y Personalizado (lápiz): mismo alto que las figuras */
+.split-icon { display: block; height: 132px; width: 112px; padding: 22px 12px; color: var(--accent); }
+.list-header a.link-btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* ===== Portada: "Tu semana" (ui.js, weekCard) ===== */
+.week-card {
+  padding: 10px 12px 12px;
+  background: var(--surface);
+  border: 1px solid var(--surface-2); border-radius: var(--radius);
+}
+/* Fila de arriba: ‹  Esta semana · 21–27 dic  › */
+.week-nav { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 6px; margin-bottom: 8px; }
+.week-label { margin: 0; text-align: center; color: var(--text); font-size: 0.95rem; font-weight: 600; }
+.week-arrow {
+  width: 44px; height: 44px; padding: 0 0 3px;
+  background: var(--surface-2); color: var(--text);
+  border: none; border-radius: 10px;
+  font: inherit; font-size: 1.7rem; line-height: 1; cursor: pointer;
+}
+.week-arrow:active { transform: scale(0.95); }
+.week-arrow:disabled { opacity: 0.3; cursor: default; transform: none; }
+.week-figure .body-svg { height: 260px; }   /* grande para ver los colores y tocar con el dedo */
+/* Lo no entrenado, todo del mismo gris: también lo que no es músculo de la
+   app (cara, manos, serrato...); si no, el frente, que tiene más de eso, se
+   ve más oscuro que la espalda. */
+.week-figure .body-zone,
+.week-figure .body-base { fill: var(--week-none); }
+.week-figure .body-zone.is-planned { fill: var(--week-soft); }
+.week-figure .body-zone.is-on { fill: var(--week-strong); }
+/* Silueta de fondo (body.js, withUnderlay): tapa los huecos entre trozos para
+   que frente y espalda tengan el mismo tono. */
+.week-under path {
+  fill: var(--week-none); stroke: var(--week-none);
+  stroke-width: 1.2; stroke-linejoin: round;
+  pointer-events: none;
+}
+.week-figure .body-svg { cursor: pointer; }   /* se puede tocar cerca de un músculo */
+.week-figure .body-seam { pointer-events: none; }   /* el toque pasa al músculo */
+/* Músculo tocado: remarcado con el color del texto */
+.week-figure .body-zone.is-picked { stroke: var(--week-picked); stroke-width: 0.5; }
+.week-legend { margin-top: 10px; }
+.week-legend .legend-on { margin-left: 12px; background: var(--week-strong); }
+.week-legend .legend-soft { background: var(--week-soft); }
+/* Semana sin entrenos: mensaje en vez de la leyenda y los ceros */
+.week-empty {
+  margin: 12px 0 0; padding-top: 10px;
+  border-top: 1px solid var(--surface-2);
+  text-align: center; color: var(--text-dim); font-size: 0.95rem; line-height: 1.45;
+}
+.week-tap {
+  margin: 8px 0 0; min-height: 1.4em;
+  text-align: center; color: var(--text-dim); font-size: 0.9rem; line-height: 1.4;
+}
+.week-tap.is-picked { color: var(--text); font-weight: 600; font-size: 1rem; }
+.week-stats {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px solid var(--surface-2);
+  text-align: center;
+}
+.week-stat { display: grid; gap: 2px; }
+.week-stat-num { font-size: 1.3rem; font-weight: 700; line-height: 1.2; }
+.week-stat-label { color: var(--text-dim); font-size: 0.8rem; line-height: 1.2; }
+
+/* ===== Foto de la máquina (en cada ejercicio) ===== */
+.photo-slot { flex: none; width: 72px; height: 72px; }
+.photo-thumb, .photo-add, .photo-busy {
+  width: 100%; height: 100%;
+  border-radius: 10px;
+}
+.photo-thumb {
+  padding: 0; border: 1px solid var(--surface-2); overflow: hidden;
+  background: var(--bg); cursor: pointer;
+}
+.photo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo-add {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 0;
+  background: transparent; color: var(--text-dim);
+  border: 2px dashed var(--surface-2);
+  font: inherit; font-size: 0.85rem; font-weight: 600;
+  cursor: pointer;
+}
+.photo-add-icon { font-size: 1.4rem; line-height: 1; }
+.photo-busy {
+  display: grid; place-items: center;
+  background: var(--bg); color: var(--text-dim); font-size: 0.75rem;
+}
+
+/* Foto en grande, ocupando la pantalla */
+.photo-viewer {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: #000;
+}
+.photo-viewer-title { margin: 0; font-size: 1.15rem; text-align: center; }
+.photo-viewer-img {
+  flex: 1; min-height: 0; margin: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.photo-viewer-img img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+.photo-viewer-actions { width: 100%; max-width: 420px; margin: 0 auto; display: grid; gap: 10px; }
+.photo-viewer-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* ===== Ver ejercicio (nombre que se toca, y su pantalla) ===== */
+/* Nombre del ejercicio en la tarjeta: se toca para ver el ejercicio */
+.title-link {
+  padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.title-link-arrow { margin-left: 6px; color: var(--accent); font-weight: 700; }
+
+/* Recomendado: nombre (ver ejercicio) + botón "+" (añadir) */
+.rec-row { display: grid; grid-template-columns: 1fr var(--tap); gap: 8px; }
+.rec-add {
+  min-height: var(--tap);
+  background: var(--surface-2); color: var(--accent);
+  border: 0; border-radius: var(--radius);
+  font: inherit; font-size: 1.6rem; font-weight: 700; line-height: 1;
+  cursor: pointer;
+}
+.rec-add:active { background: var(--accent); color: var(--accent-text); }
+
+/* Listas para añadir: "Tus ejercicios" / "Tus máquinas" y "Recomendados" */
+.list-title {
+  margin: 18px 0 0; color: var(--text-dim);
+  font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.machine-lists > .list-title:first-child { margin-top: 14px; }
+.machine-lists .suggestions { margin-top: 8px; }
+/* Fila con ✕ (tuyos) o ⓘ (recomendados): nombre | icono | + */
+.rec-row-3 { grid-template-columns: 1fr 40px var(--tap); }
+.row-icon {
+  min-height: var(--tap); border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--text-dim); font: inherit; font-size: 1rem; cursor: pointer;
+}
+.row-icon:active { background: var(--surface-2); }
+.row-info { color: var(--accent); font-size: 1.25rem; }
+
+/* "Quitar" de cada tarjeta (pesas y cardio): con borde rojo, bien visible */
+.btn-remove {
+  min-height: 40px; padding: 0 14px;
+  background: transparent; color: var(--danger);
+  border: 1.5px solid var(--danger); border-radius: 10px;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.btn-remove:active { background: var(--danger); color: #fff; }
+
+/* Vídeo de "Ver ejercicio" (y "▶" en Recomendados si lo tiene) */
+.video-mark { color: var(--accent); }
+.exercise-media {
+  display: grid; place-items: center;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 20px;
+  background: var(--surface); border-radius: var(--radius);
+  overflow: hidden;
+}
+.exercise-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+
+/* Sin vídeo: imagen inicial y final alternándose con un fundido (ui.exerciseMove).
+   Vuelta de 4 s: 1,5 s inicio, 0,5 s fundido, 1,5 s final, 0,5 s fundido. */
+.exercise-move-wrap { margin-bottom: 20px; }
+.exercise-move {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: #fff; border-radius: var(--radius);
+  overflow: hidden;
+}
+.move-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: contain;
+}
+.move-end { opacity: 0; }
+.exercise-move.is-ready .move-end { animation: move-fade 4s ease-in-out infinite; }
+.exercise-move.is-paused .move-end { animation-play-state: paused; }
+.exercise-move.is-still .move-end { opacity: 1; animation: none; }
+@keyframes move-fade {
+  0%, 37.5% { opacity: 0; }
+  50%, 87.5% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.move-pause { display: block; margin: 8px auto 0; min-width: 140px; }
+/* "Reducir movimiento" del móvil: solo la imagen final, sin botón. */
+@media (prefers-reduced-motion: reduce) {
+  .exercise-move .move-end { opacity: 1; animation: none; }
+  .move-pause { display: none; }
+}
+
+.exercise-block { margin-bottom: 22px; }
+.block-title { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); }
+.muscle-line { margin: 8px 0 0; }
+.muscle-line.dim { color: var(--text-dim); }
+
+/* "Tu progreso": gráfica y récords */
+.progress-chart-box { background: var(--surface); border-radius: var(--radius); padding: 12px 10px 8px; }
+.progress-chart-box + .progress-chart-box { margin-top: 12px; }
+.chart-title { margin: 0 4px 4px; font-size: 0.85rem; color: var(--text-dim); }
+.progress-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-grid { stroke: var(--surface-2); stroke-width: 1; }
+.chart-text { fill: var(--text-dim); font-size: 11px; font-family: inherit; }
+.chart-best { fill: var(--text); font-weight: 700; }
+.chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.chart-dot-on { r: 6.5; }
+.chart-hit { fill: transparent; cursor: pointer; }
+.chart-readout { margin: 4px 4px 0; font-size: 0.9rem; min-height: 1.3em; }
+.record-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.record-card {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface); border-radius: var(--radius); padding: 10px 12px;
+}
+.record-label { font-size: 0.8rem; color: var(--text-dim); }
+.record-value { font-size: 1.15rem; }
+.record-date { font-size: 0.8rem; color: var(--text-dim); }
+
+/* Aviso de récord (más llamativo que el normal) */
+.toast-record { border-color: var(--warning); font-weight: 700; width: max-content; text-align: center; white-space: pre-line; }
+.tips { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; }
+
+/* ===== Bienvenida (3 pantallas la primera vez) ===== */
+body.no-scroll { overflow: hidden; }
+.welcome {
+  position: fixed; inset: 0; z-index: 60;
+  overflow-y: auto;
+  background: var(--bg);
+}
+.welcome-inner {
+  min-height: 100%; max-width: 480px; margin: 0 auto;
+  display: flex; flex-direction: column;
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+}
+.welcome-top { display: flex; justify-content: flex-end; min-height: 44px; }
+.welcome-skip { color: var(--text-dim); padding: 0 4px; }
+.welcome-content { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 16px 0; }
+.welcome-icon { width: 120px; height: 120px; margin: 0 auto 24px; color: var(--accent); }
+.welcome-icon svg { width: 100%; height: 100%; }
+.welcome-title { margin: 0 0 16px; font-size: 1.6rem; text-align: center; }
+.welcome-text { margin: 0 0 16px; font-size: 1.1rem; line-height: 1.5; color: var(--text-dim); text-align: center; }
+.welcome-steps { margin: 0; padding-left: 1.4em; display: grid; gap: 16px; font-size: 1.05rem; line-height: 1.45; }
+.welcome-steps li { color: var(--text-dim); }
+.welcome-steps strong { color: var(--text); }
+.welcome-note { border-radius: var(--radius); background: var(--surface); }
+.welcome-dots { display: flex; justify-content: center; gap: 8px; margin: 8px 0 20px; }
+.welcome-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-2); transition: width 0.2s; }
+.welcome-dot.is-on { width: 22px; border-radius: 4px; background: var(--accent); }
+.welcome-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.inline-icon { width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--text); }
+
+/* ===== Barra de descanso (abajo, en todas las pantallas) ===== */
+:root { --rest-bar-h: 64px; }
+.rest-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface); border-top: 1px solid var(--surface-2);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35);
+  transform: translateY(110%); transition: transform 0.2s;
+}
+.rest-bar[data-status="running"], .rest-bar[data-status="done"] { transform: none; }
+/* Línea fina arriba que se va vaciando */
+.rest-progress { position: absolute; left: 0; right: 0; top: 0; height: 3px; overflow: hidden; }
+.rest-progress-fill {
+  display: block; height: 100%; background: var(--accent);
+  transform-origin: left; transition: transform 0.25s linear;
+}
+.rest-bar[data-status="done"] .rest-progress { display: none; }
+.rest-running, .rest-done {
+  max-width: 640px; margin: 0 auto; min-height: var(--rest-bar-h);
+  padding: 8px 16px; align-items: center; gap: 8px;
+}
+.rest-running { display: none; }
+.rest-bar[data-status="running"] .rest-running { display: flex; }
+.rest-label { flex: 1; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rest-btn {
+  min-width: 56px; min-height: 48px; padding: 0 10px;
+  border: 1px solid var(--surface-2); border-radius: 10px;
+  background: var(--bg); color: var(--text);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.rest-btn:active { background: var(--surface-2); }
+.rest-skip { color: var(--accent); }
+/* Terminado: toda la barra en verde; tocarla la cierra */
+.rest-done {
+  display: none; width: 100%; border: none; cursor: pointer;
+  background: transparent; color: inherit; font: inherit; text-align: left;
+}
+.rest-bar[data-status="done"] { background: var(--accent); border-top-color: var(--accent); }
+.rest-bar[data-status="done"] .rest-done { display: flex; color: var(--accent-text); }
+.rest-done-text { flex: 1; font-size: 1.15rem; font-weight: 700; }
+.rest-close { font-size: 1.2rem; padding: 0 6px; }
+/* Con la barra a la vista: hueco al final de la página para que no tape
+   nada, y lo que va pegado abajo sube por encima de ella. */
+body.has-rest-bar main { padding-bottom: calc(20px + var(--rest-bar-h) + env(safe-area-inset-bottom)); }
+body.has-rest-bar .select-bar { bottom: calc(var(--rest-bar-h) + env(safe-area-inset-bottom)); }
+body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area-inset-bottom)); }
+/* Botón de la cabecera de la tarjeta de cardio: Quitar */
+.exercise-head-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+/* Dibujo del cronómetro (del color del texto) */
+.stopwatch-icon { width: 1em; height: 1em; flex: none; }
+/* Última fila de la tarjeta de un ejercicio: "⏱ Descanso" a la izquierda y "Quitar" a la derecha */
+.exercise-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.exercise-foot .btn-remove { min-height: 44px; }
+.rest-start {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 16px;
+}
+.rest-start .stopwatch-icon { width: 22px; height: 22px; color: var(--accent); }
+.rest-label { display: flex; align-items: center; gap: 8px; }
+.rest-label .stopwatch-icon { color: var(--accent); }
+/* Panel de ⏱: elegir el tiempo antes de empezar */
+.rest-pick-title { display: flex; align-items: center; gap: 8px; }
+.rest-pick-title .stopwatch-icon { color: var(--accent); }
+.rest-pick-name { margin-bottom: 16px; }
+.rest-pick-clock { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.rest-pick-time { flex: 1; text-align: center; font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.rest-pick-step { min-width: 64px; min-height: 56px; font-size: 1.1rem; }
+.rest-btn:disabled { opacity: 0.4; cursor: default; }
+.rest-pick-presets { margin-bottom: 20px; }
+.rest-pick-presets .segmented-btn { flex: 1; min-height: 48px; }
+/* ✓ de cada serie: gris sin marcar; verde relleno al marcarla, y la fila en verde suave */
+.set-row .icon-btn:last-child { width: 36px; }
+.set-row .num-input { padding: 0 4px; }
+.set-done-btn {
+  border: 2px solid var(--surface-2); color: var(--text-dim);
+  font-size: 1.3rem; font-weight: 700;
+}
+.set-row.is-done .set-done-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.set-row.is-done { border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.set-row.is-done .set-num { color: var(--accent); }
+/* ✓ Hecho del cardio: gris sin marcar; verde relleno al marcarlo, y la tarjeta con borde verde */
+.cardio-done-btn {
+  margin-top: 14px; background: transparent; color: var(--text-dim);
+  border: 2px solid var(--surface-2); font-weight: 700;
+}
+.cardio-card.is-done .cardio-done-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.cardio-card.is-done { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+/* Ajustes › Descanso: [−15] 1:30 [+15] */
+.settings-stepper { display: flex; align-items: center; gap: 6px; flex: none; }
+.settings-stepper .rest-btn { min-width: 52px; min-height: 44px; }
+.settings-stepper-value { min-width: 3.2em; text-align: center; font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ===== "?" y ⚙️ juntos arriba a la derecha ===== */
+.topbar-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+
+/* ===== Pantalla "Cómo se usa" ===== */
+.help-intro { margin: 4px 0 16px; color: var(--text-dim); }
+.help-topics { display: grid; gap: 10px; }
+.help-topic { background: var(--surface); border-radius: var(--radius); }
+.help-head {
+  display: flex; align-items: center; gap: 12px;
+  min-height: var(--tap); padding: 12px 14px;
+  list-style: none; cursor: pointer; font-weight: 700; font-size: 1.05rem;
+}
+.help-head::-webkit-details-marker { display: none; }
+.help-head::after { content: '+'; margin-left: auto; color: var(--accent); font-size: 1.4rem; line-height: 1; }
+.help-topic[open] > .help-head::after { content: '−'; }
+.help-num {
+  display: grid; place-items: center; flex: none;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--surface-2); color: var(--accent); font-size: 0.95rem;
+}
+.help-steps { margin: 0; padding: 0 16px 16px 40px; display: grid; gap: 10px; line-height: 1.5; }
+.help-steps li::marker { color: var(--accent); font-weight: 700; }

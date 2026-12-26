@@ -1,0 +1,614 @@
+/*
+ * app.js — arranca la app y decide qué pantalla mostrar.
+ *
+ * Cada pantalla tiene su "dirección" al final de la URL:
+ *   #/                     portada (divisiones y últimos entrenos)
+ *   #/entrenos             lista completa de entrenos
+ *   #/nuevo                nuevo entreno
+ *   #/nuevo/personalizado  nuevo entreno con "Personalizado" ya elegido
+ *   #/entreno/<id>         detalle de un entreno
+ *   #/entreno/<id>/editar  editar fecha, división, músculos, nombre y notas
+ *   #/entreno/<id>/ejercicio/<nombre>  ver ejercicio (vídeo, músculos, consejos)
+ *   #/ajustes              ajustes (perfil, apariencia, copia de seguridad, acerca de...)
+ *   #/ayuda                "Cómo se usa" (temas de ayuda, de help.js)
+ * Así funciona el botón "atrás" del móvil.
+ */
+(function () {
+  'use strict';
+
+  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer, notify, help } = window.GymApp;
+  const { countText } = window.GymApp.utils;
+
+  // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
+  const APP_VERSION = '1.8';
+
+  // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
+  // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
+  const FEEDBACK_EMAIL = '';
+
+  const HEALTH_NOTICE = 'Fibra a Fibra sirve para apuntar tus entrenos; no da consejo médico. '
+    + 'Consulta a un profesional de la salud antes de empezar un programa de ejercicio, '
+    + 'y deja de entrenar si notas dolor, mareo o algo raro.';
+
+  // Cuántas veces hemos cambiado de pantalla dentro de la app
+  // (para saber si "volver atrás" nos deja dentro de la app).
+  let navigations = 0;
+
+  // Último entreno creado con el formulario "Nuevo entreno" (el formulario
+  // queda justo antes en el historial).
+  let createdWithForm = null;
+
+  function goTo(path, { replace = false } = {}) {
+    if (replace) location.replace('#' + path);
+    else location.hash = path;
+  }
+
+  function workoutPath(id) {
+    return '/entreno/' + encodeURIComponent(id);
+  }
+
+  // Vuelve a la pantalla anterior si es de la app; si no, va a "fallback".
+  function goBackOr(fallback) {
+    if (navigations > 0) history.back();
+    else goTo(fallback, { replace: true });
+  }
+
+  // Pantalla de un entreno: cada acción guarda y vuelve a dibujar.
+  // options.openDetailsFor: ejercicio (id de catálogo) al que abrir ya el
+  //   selector de músculo y equipo (p. ej. uno recién creado).
+  // options.openMuscle: sección de músculo que se abre (null = "Sin músculo").
+  async function showWorkout(id, options = {}) {
+    const redraw = (opts = {}) => showWorkout(id, opts);
+    const view = await workouts.getWorkoutView(id);
+    ui.showWorkout(view, {
+      // muscle: la sección donde se añade (null = "Sin músculo").
+      onAddExercise: async (name, muscle) => {
+        const added = await workouts.addExercise(id, name, muscle);
+        // Un ejercicio nuevo abre su selector de músculo y equipo, salvo si
+        // es un recomendado (ya viene con todo puesto).
+        const openDetailsFor = added.created && !added.prefilled ? added.exerciseId : null;
+        await redraw({ openDetailsFor, openMuscle: added.muscle });
+        if (added.moved) ui.showToast(added.name + ' se ha guardado en ' + catalog.sectionLabel(added.muscle));
+      },
+      // Borra el entreno (la pantalla ya ha pedido confirmación si hacía
+      // falta) y vuelve a la pantalla anterior.
+      onDiscard: async () => {
+        await workouts.deleteWorkout(id);
+        goBackOr('/');
+      },
+      // "‹ Volver": a la pantalla anterior. Si el entreno se acaba de crear
+      // con el formulario, se salta el formulario (volver a él podría crear
+      // otro entreno igual).
+      onBack: () => {
+        if (id === createdWithForm && navigations >= 2) history.go(-2);
+        else goBackOr('/');
+      },
+      // Ir a la portada; discard = true borra antes el entreno
+      // ("No guardar"). Un entreno vacío se borra solo al salir.
+      onHome: async ({ discard }) => {
+        if (discard) await workouts.deleteWorkout(id);
+        goTo('/');
+      },
+      // Copia el entreno con fecha de hoy y abre la copia
+      // (el botón "atrás" vuelve al original).
+      onRepeat: async () => {
+        const copy = await workouts.repeatWorkout(id);
+        goTo(workoutPath(copy.id));
+      },
+      // Cambiar parte o equipo no redibuja (la tarjeta se actualiza sola).
+      // Cambiar el músculo sí: el ejercicio pasa a la sección de su músculo.
+      onUpdateDetails: async (catalogId, changes) => {
+        const saved = await catalog.updateDetails(catalogId, changes);
+        if ('muscle' in changes) {
+          await workouts.addMuscle(id, saved.muscle);
+          await redraw({ openDetailsFor: catalogId, openMuscle: saved.muscle });
+        }
+        return saved;
+      },
+      onRemoveExercise: async (exId) => { await workouts.removeExercise(id, exId); await redraw(); },
+      onAddSet: async (exId) => { await workouts.addSet(id, exId); await redraw(); },
+      onRemoveSet: async (exId, index) => { await workouts.removeSet(id, exId, index); await redraw(); },
+      // ✓ de una serie. Al marcarla, el descanso empieza al momento (sin
+      // panel) con el último tiempo de ese ejercicio. Desmarcar no hace más.
+      onToggleSetDone: async (exId, index, catalogId) => {
+        const done = await workouts.toggleSetDone(id, exId, index);
+        if (done && timer.getSettings().restAuto) timer.start(await timer.secondsFor(catalogId));
+        if (done) celebrateRecord(await workouts.checkRecord(id, exId, index));
+        return done;
+      },
+      // Al cambiar un número no hace falta redibujar (así no se pierde el cursor).
+      onUpdateSet: (exId, index, field, raw) => workouts.updateSet(id, exId, index, field, raw),
+      // ✕ de "Tus ejercicios" / "Tus máquinas": lo esconde de la lista (sus
+      // entrenos no se tocan; si es recomendado, vuelve a "Recomendados").
+      onHideExercise: async (catalogId, name, isMachine) => {
+        await catalog.hideMachine(catalogId);
+        await redraw();
+        ui.showToast(name + (isMachine ? ' quitada de tus máquinas' : ' quitado de tus ejercicios'));
+      },
+      // "Nota de la máquina": va con el ejercicio del catálogo (sale en todos
+      // sus entrenos). No hace falta redibujar.
+      onSaveNote: async (catalogId, text) => {
+        const saved = await workouts.saveNote(catalogId, text);
+        ui.showToast(saved ? 'Nota guardada' : 'Nota borrada');
+        return saved;
+      },
+      // ✓ Hecho de un bloque de cardio (sin tiempo no se marca). No empieza
+      // el descanso; al marcarlo, mira si es récord.
+      onToggleCardioDone: async (exId) => {
+        const done = await workouts.toggleCardioDone(id, exId);
+        if (done) celebrateRecord(await workouts.checkCardioRecord(id, exId));
+        return done;
+      },
+      // Una casilla de un bloque de cardio (el número ya viene comprobado).
+      onUpdateCardio: (exId, field, value) => workouts.updateCardio(id, exId, field, value),
+      // Foto del ejercicio (va con el ejercicio del catálogo, no con el entreno).
+      onLoadPhoto: (catalogId) => storage.getPhoto(catalogId),
+      // Reduce la foto elegida, la guarda y la devuelve (no hace falta redibujar).
+      onSavePhoto: async (catalogId, file) => {
+        const blob = await photo.shrink(file);
+        await storage.savePhoto(catalogId, blob);
+        return blob;
+      },
+      onDeletePhoto: (catalogId) => storage.deletePhoto(catalogId),
+      // Abre "Ver ejercicio" (dentro de este entreno: así no cuenta como salir de él).
+      onOpenExercise: (name) => goTo(workoutPath(id) + '/ejercicio/' + encodeURIComponent(name)),
+      // Botón ⏱ del ejercicio: panel para elegir el tiempo (propone el
+      // último usado en ese ejercicio); "Comenzar" lo recuerda y empieza.
+      onStartRest: async (catalogId, name) => {
+        const seconds = await ui.restPicker({
+          exerciseName: name,
+          seconds: await timer.secondsFor(catalogId),
+          limits: { presets: timer.PRESETS, step: timer.STEP, min: timer.MIN_SECONDS, max: timer.MAX_SECONDS }
+        });
+        if (seconds == null) return;
+        timer.start(seconds);
+        await timer.remember(catalogId, seconds);
+      }
+    }, options);
+  }
+
+  // Aviso al batir un récord al marcar ✓ (ver workouts.checkRecord).
+  function celebrateRecord(record) {
+    if (!record) return;
+    const text = {
+      weight: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg),
+      set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps,
+      reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones',
+      time: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás tiempo: ' + workouts.cardioValueText('time', record.seconds),
+      distance: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás distancia: ' + workouts.cardioValueText('distance', record.distance),
+      both: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + workouts.cardioValueText('time', record.seconds) + ' · ' + workouts.cardioValueText('distance', record.distance)
+    }[record.type];
+    ui.showToast(text, { celebrate: true });
+  }
+
+  // Pantalla "Ver ejercicio", abierta desde el entreno "id".
+  async function showExercise(id, name) {
+    const view = await workouts.getExerciseView(id, name);
+    ui.showExercise(view, {
+      onBack: () => goBackOr(workoutPath(id)),
+      // Lo añade al entreno y vuelve a él.
+      onAdd: async () => {
+        const added = await workouts.addExercise(id, view.name, view.muscleForAdd);
+        goBackOr(workoutPath(id));
+        ui.showToast(added.moved
+          ? added.name + ' se ha guardado en ' + catalog.sectionLabel(added.muscle)
+          : added.name + ' añadido al entreno');
+      }
+    });
+  }
+
+  async function showEditWorkout(id) {
+    const { workout, lockedMuscles } = await workouts.getWorkoutForm(id);
+    ui.showWorkoutForm({
+      workout,
+      lockedMuscles,
+      onSave: async (fields) => {
+        await workouts.updateWorkoutInfo(id, fields);
+        goBackOr(workoutPath(id));
+      },
+      onCancel: () => goBackOr(workoutPath(id)),
+      onDelete: async () => {
+        await workouts.deleteWorkout(id);
+        goTo('/', { replace: true });
+      }
+    });
+  }
+
+  function showNewWorkout(presetSplit) {
+    ui.showWorkoutForm({
+      presetSplit,
+      onSave: async (fields) => {
+        const created = await workouts.createWorkout(fields);
+        createdWithForm = created.id;
+        // Tras crearlo, directo a añadir ejercicios. El formulario se queda
+        // en el historial: "Descartar" (o "atrás") vuelve a él.
+        goTo(workoutPath(created.id));
+      },
+      onCancel: () => goBackOr('/')
+    });
+  }
+
+  // Portada. Tocar una división abre el entreno de hoy; "Descartar" en él
+  // vuelve aquí (es la pantalla anterior en el historial).
+  async function showHome() {
+    const list = await workouts.listWorkouts();
+    const backupInfo = await backup.backupStatus(list);
+    const greeting = profile.greeting(await profile.getProfile());
+    // "Últimos entrenos": solo los que tienen algo apuntado (no el que
+    // está preparado pero aún vacío; se abre tocando su división).
+    const recent = list.filter(workouts.workoutHasData);
+    const week = await workouts.weekStats(0);   // "Tu semana": siempre empieza en esta semana
+    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week }, {
+      onBackup: exportBackup,
+      onWeek: (offset) => workouts.weekStats(offset),
+      onStartSplit: async (code) => {
+        try {
+          const workout = await workouts.startToday(code);
+          goTo(workoutPath(workout.id));
+        } catch (err) {
+          ui.showError(err.message);
+        }
+      },
+      onCustom: () => goTo('/nuevo/personalizado')
+    });
+  }
+
+  async function showList() {
+    const list = await workouts.listWorkouts();
+    ui.showList(list, {
+      onNew: () => goTo('/nuevo'),
+      onBack: () => goBackOr('/'),
+      onDeleteMany: async (ids) => {
+        await workouts.deleteWorkouts(ids);
+        await showList();
+      }
+    });
+  }
+
+  async function showSettings() {
+    await timer.ready;   // ajustes del descanso ya leídos
+    const backupInfo = await backup.backupStatus(await workouts.listWorkouts());
+    const me = await profile.getProfile();
+    const settingsInfo = {
+      version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo, profile: me, theme: theme.getTheme(),
+      rest: timer.getSettings(),
+      restLimits: { min: timer.MIN_SECONDS, max: timer.MAX_SECONDS, step: timer.STEP },
+      notifyPermission: notify.permission()
+    };
+    ui.showSettings(settingsInfo, {
+      onTestNotification: async () => { await testNotification(); await showSettings(); },
+      // Ajustes del descanso. Los Sí / No vuelven a dibujar Ajustes para
+      // encender el botón; al activar el sonido, se oye una vez; al activar
+      // el aviso, el móvil pide permiso (si aún no lo había pedido).
+      onSetRest: async (key, value, { redraw = false } = {}) => {
+        if (key === 'restNotify' && value) await notify.askPermission();
+        const saved = await timer.setSetting(key, value);
+        if (key === 'restSound' && value) timer.testSound();
+        if (redraw) {
+          await showSettings();
+          ui.showToast('Guardado');
+        }
+        return saved;
+      },
+      // El tema cambia al momento; se vuelve a dibujar Ajustes para encender el botón.
+      onSetTheme: async (value) => {
+        await theme.setTheme(value);
+        await showSettings();
+      },
+      onBack: () => goBackOr('/'),
+      // field: "name", "bodyWeight" o "height". Devuelve el perfil guardado
+      // (o lanza un error con el aviso, p. ej. "Escribe una altura entre...").
+      onSaveProfile: (field, raw) => {
+        if (field === 'name') return profile.setName(raw);
+        if (field === 'bodyWeight') return profile.setBodyWeight(raw);
+        return profile.setHeight(raw);
+      },
+      // Cambia kg/lb y vuelve a dibujar Ajustes (el peso corporal cambia de unidad).
+      onSetUnits: async (value) => {
+        const saved = await profile.setUnits(value);
+        units.set(saved.units);
+        await showSettings();
+        ui.showToast(saved.units === 'lb' ? 'Pesos en libras' : 'Pesos en kilos');
+      },
+      onExport: exportBackup,
+      onImport: importBackup,
+      onDeleteAll: deleteAllData,
+      onFeedback: sendFeedback,
+      onWelcome: () => ui.showWelcome({ healthNotice: HEALTH_NOTICE }),
+      onHelp: () => goTo('/ayuda')
+    });
+  }
+
+  // "Probar aviso" (Ajustes › Descanso): pide permiso si hace falta, muestra
+  // el aviso del final y explica qué hacer si no llega.
+  async function testNotification() {
+    const ok = [{ label: 'Entendido', value: true, kind: 'primary' }];
+    if (notify.permission() === 'unsupported') {
+      await ui.ask({
+        title: 'Aquí no se pueden mostrar avisos',
+        message: 'Los avisos solo funcionan en la app instalada en el móvil (no al abrirla en el ordenador con doble clic).',
+        buttons: ok
+      });
+      return;
+    }
+    if (await notify.askPermission() !== 'granted') {
+      await ui.ask({
+        title: 'Los avisos están bloqueados',
+        message: 'Para permitirlos:\n'
+          + '1. Mantén pulsado el icono de Fibra a Fibra y toca «Información de la aplicación» (ⓘ).\n'
+          + '2. Entra en «Notificaciones» y actívalas.\n'
+          + '3. Vuelve aquí y toca otra vez «Probar aviso».',
+        buttons: ok
+      });
+      return;
+    }
+    if (!await notify.show('Descanso terminado', 'Así te avisará la app al terminar el descanso.')) {
+      await ui.ask({
+        title: 'No se ha podido mostrar el aviso',
+        message: 'Cierra la app del todo, ábrela con internet y vuelve a probar.',
+        buttons: ok
+      });
+      return;
+    }
+    const worked = await ui.ask({
+      title: '¿Ha llegado el aviso?',
+      message: 'Lo verás arriba, en la barra de notificaciones del móvil.',
+      buttons: [
+        { label: 'Sí, ha llegado', value: true, kind: 'primary' },
+        { label: 'No', value: false }
+      ]
+    });
+    if (worked === false) {
+      await ui.ask({
+        title: 'Revisa los avisos en el móvil',
+        message: '• Ajustes del móvil › Notificaciones › Fibra a Fibra: que estén activadas y que la categoría '
+          + 'de avisos tenga sonido (o «Alerta»).\n'
+          + '• En silencio total o en «No molestar» los avisos no suenan.\n'
+          + '• Mientras tanto, activa «Sonido al terminar».',
+        buttons: ok
+      });
+    }
+  }
+
+  // Borrar todos los datos, con dos preguntas. La primera dice qué se
+  // perderá y ofrece hacer antes una copia; la segunda pide confirmarlo.
+  async function deleteAllData() {
+    const [list, exercises, photos] = await Promise.all([
+      workouts.listWorkouts(), storage.getCatalog(), backup.photoInfo()
+    ]);
+    // "3 entrenos, 12 ejercicios del catálogo, 2 fotos y tu perfil"
+    const lost = [
+      countText(list.length, 'entreno', 'entrenos'),
+      countText(exercises.length, 'ejercicio', 'ejercicios') + ' del catálogo'
+    ];
+    if (photos.count > 0) lost.push(photosText(photos.count));
+    lost.push('tu perfil');
+    const first = await ui.ask({
+      title: '¿Borrar todos los datos?',
+      message: 'Se borrarán ' + lost.slice(0, -1).join(', ') + ' y ' + lost[lost.length - 1]
+        + '. No se puede deshacer. Las copias que hayas exportado no se tocan.',
+      buttons: [
+        { label: 'Borrar', value: 'delete', kind: 'danger' },
+        { label: 'Hacer copia antes', value: 'backup', kind: 'primary' },
+        { label: 'Cancelar', value: null, focus: true }
+      ]
+    });
+    if (!first) return;
+    // Si la copia no se hace (se cancela o falla), no se sigue.
+    if (first === 'backup' && !(await exportBackup())) return;
+    const second = await ui.ask({
+      title: '¿Seguro?',
+      message: 'Todo lo guardado en la app se borrará de este móvil para siempre.',
+      buttons: [
+        { label: 'Sí, borrar todo', value: 'delete', kind: 'danger' },
+        { label: 'Cancelar', value: null, focus: true }
+      ]
+    });
+    if (!second) return;
+    try {
+      await storage.deleteAllData();
+      ui.forgetPhotos();
+      units.set('kg');
+      ui.showToast('Datos borrados');
+      // A la portada, ya vacía (el cambio de dirección la dibuja).
+      goTo('/', { replace: true });
+    } catch (err) {
+      alert('No se han podido borrar los datos: ' + err.message);
+    }
+  }
+
+  // Abre la aplicación de correo con el asunto y la versión ya escritos.
+  function sendFeedback() {
+    if (!FEEDBACK_EMAIL) {
+      ui.showToast('El correo para opiniones aún no está disponible');
+      return;
+    }
+    const subject = 'Opinión sobre Fibra a Fibra';
+    const body = '\n\n\n— Fibra a Fibra ' + APP_VERSION;
+    location.href = 'mailto:' + FEEDBACK_EMAIL
+      + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  }
+
+  // Entreno que se está viendo (o editando). Al salir de él a otra
+  // pantalla, si no tiene ningún ejercicio, se borra solo. Los ejercicios y
+  // máquinas vacíos (sin nada apuntado) se quedan: pueden ser el entreno
+  // preparado de hoy (se quitan a partir del día siguiente, al abrir la app).
+  let openWorkoutId = null;
+  async function leaveEmptyWorkout(nextId) {
+    const leaving = openWorkoutId;
+    openWorkoutId = nextId;
+    if (!leaving || leaving === nextId) return;
+    if (await workouts.deleteIfEmpty(leaving)) ui.showToast('Entreno vacío descartado');
+  }
+
+  // Al abrir la app: los ejercicios y máquinas que se quedaron vacíos en
+  // entrenos de días anteriores se borran (y el entreno, si se queda sin nada).
+  async function cleanOldEmpty() {
+    const { removedExercises } = await workouts.cleanOldEmpty();
+    if (removedExercises) {
+      ui.showToast(removedExercises === 1
+        ? 'Quitado 1 ejercicio vacío de días anteriores'
+        : 'Quitados ' + removedExercises + ' ejercicios vacíos de días anteriores');
+    }
+  }
+
+  // ¿La app está instalada (abierta desde su icono, a pantalla completa) o
+  // abierta en el navegador? (navigator.standalone: iPhone.)
+  function isInstalled() {
+    return ['standalone', 'fullscreen', 'minimal-ui'].some(mode => matchMedia('(display-mode: ' + mode + ')').matches)
+      || navigator.standalone === true;
+  }
+
+  async function render() {
+    const path = location.hash.slice(1) || '/';
+    const match = path.match(/^\/entreno\/([^/]+)(\/editar|\/ejercicio\/(.+))?$/);
+    try {
+      // Antes de dibujar, para que la lista ya no lo muestre.
+      await leaveEmptyWorkout(match ? decodeURIComponent(match[1]) : null);
+      // Pesos en kg o lb, según el perfil (por si ha cambiado, p. ej. al importar).
+      units.set((await profile.getProfile()).units);
+      if (path === '/nuevo' || path === '/nuevo/personalizado') {
+        showNewWorkout(path === '/nuevo' ? null : 'custom');
+      } else if (path === '/entrenos') {
+        await showList();
+      } else if (path === '/ajustes') {
+        await showSettings();
+      } else if (path === '/ayuda') {
+        ui.showHelp(help.topicsFor(isInstalled()), { onBack: () => goBackOr('/') });
+      } else if (match) {
+        const id = decodeURIComponent(match[1]);
+        if (match[3]) await showExercise(id, decodeURIComponent(match[3]));
+        else if (match[2]) await showEditWorkout(id);
+        else await showWorkout(id);
+      } else {
+        await showHome();
+      }
+    } catch (err) {
+      // Si el entreno ya no existe (p. ej. se acaba de borrar), a la lista.
+      if (err.code === 'not-found') goTo('/', { replace: true });
+      else ui.showError(err.message);
+    }
+  }
+
+  // ---------- Copia de seguridad (en Ajustes) ----------
+
+  // Tamaño legible: "350 KB", "4,2 MB".
+  function sizeText(bytes) {
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+  }
+
+  function photosText(n) {
+    return countText(n, 'foto', 'fotos');
+  }
+
+  // Si hay fotos, pregunta antes si se incluyen (hacen la copia más grande).
+  // Devuelve true si la copia se ha descargado.
+  async function exportBackup() {
+    try {
+      const photos = await backup.photoInfo();
+      let withPhotos = false;
+      if (photos.count > 0) {
+        const choice = await ui.ask({
+          title: '¿Incluir fotos?',
+          message: 'Tienes ' + photosText(photos.count) + ' de máquinas. Con fotos, la copia ocupa unos '
+            + sizeText(photos.extraBytes) + ' más, pero guarda todo. Sin fotos es más pequeña; '
+            + 'si pierdes el móvil, perderías las fotos (los entrenos no).',
+          buttons: [
+            { label: 'Con fotos (+' + sizeText(photos.extraBytes) + ')', value: 'with', kind: 'primary', focus: true },
+            { label: 'Sin fotos', value: 'without' },
+            { label: 'Cancelar', value: null }
+          ]
+        });
+        if (!choice) return false;
+        withPhotos = choice === 'with';
+      }
+      const result = await backup.exportToFile({ withPhotos });
+      alert('Copia descargada: «' + result.fileName + '» (' + countText(result.workoutCount, 'entreno', 'entrenos')
+        + (withPhotos ? ' y ' + photosText(result.photoCount) : '') + ').\n\n'
+        + 'Guárdala en un sitio seguro fuera del móvil: Google Drive, correo, ordenador...');
+      // Se vuelve a dibujar la pantalla: así se actualiza "Última copia" y
+      // desaparece el aviso de la portada.
+      await render();
+      return true;
+    } catch (err) {
+      alert('No se ha podido exportar la copia: ' + err.message);
+      return false;
+    }
+  }
+
+  async function importBackup() {
+    const file = await backup.pickFile();
+    if (!file) return;
+    try {
+      const info = await backup.readBackup(file);
+      const current = await workouts.listWorkouts();
+      const copyDate = info.exportedAt ? ' (hecha el ' + workouts.formatDate(workouts.todayISO(new Date(info.exportedAt))) + ')' : '';
+      const photoNote = info.photoCount > 0
+        ? (info.photoCount === 1
+            ? 'Trae 1 foto: sustituirá a la de ese ejercicio en el móvil.'
+            : 'Trae ' + photosText(info.photoCount) + ': sustituirán a las de esos ejercicios en el móvil.')
+        : 'No trae fotos: se conservan las que tienes en el móvil.';
+      const ok = confirm(
+        'La copia' + copyDate + ' tiene ' + countText(info.workoutCount, 'entreno', 'entrenos') + ' y '
+        + countText(info.exerciseCount, 'ejercicio', 'ejercicios') + '.\n' + photoNote + '\n\n'
+        + '⚠️ Sustituirá TODOS tus datos actuales (' + countText(current.length, 'entreno', 'entrenos') + '). '
+        + 'Lo que no esté en la copia se perderá.\n\n¿Importar?'
+      );
+      if (!ok) return;
+      await backup.restore(info);
+      // Una copia antigua puede traer nombres mal escritos ("elíptica").
+      await workouts.fixNames().catch(() => {});
+      // Las fotos ya cargadas en pantalla pueden haber cambiado.
+      ui.forgetPhotos();
+      alert('Copia importada: ' + countText(info.workoutCount, 'entreno', 'entrenos')
+        + (info.photoCount > 0 ? ' y ' + photosText(info.photoCount) : '') + '.');
+      // Se vuelve a dibujar la pantalla con los datos nuevos.
+      render();
+    } catch (err) {
+      alert('No se ha podido importar: ' + err.message);
+    }
+  }
+
+  // ---------- Funcionar sin internet ----------
+  // Solo cuando la app se abre desde una web (http/https), no con doble clic.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {
+        // Si falla, la app sigue funcionando igual (solo que necesitará internet).
+      });
+    });
+  }
+
+  // ---------- Bienvenida ----------
+  // La primera vez que se abre la app en este móvil (también si ya tenía
+  // datos de antes), sale encima de la portada. Se marca como vista al
+  // tocar "Empezar" o "Saltar"; desde Ajustes se puede volver a ver.
+  async function welcomeOnce() {
+    if ((await storage.getDeviceSettings()).welcomeSeen) return;
+    await ui.showWelcome({ healthNotice: HEALTH_NOTICE });
+    await storage.setDeviceSetting('welcomeSeen', true);
+  }
+
+  // ---------- Barra de descanso ----------
+  // Va fuera de la pantalla que se redibuja: sigue contando al cambiar de
+  // pantalla. timer.js avisa de cada cambio y la barra se actualiza.
+  const updateRestBar = ui.restBar({
+    onMinus: () => timer.add(-timer.STEP),
+    onPlus: () => timer.add(timer.STEP),
+    onSkip: () => timer.skip(),
+    onDismiss: () => timer.dismiss()
+  });
+  timer.ready.then(() => timer.onChange(updateRestBar));
+
+  window.addEventListener('hashchange', () => {
+    navigations++;
+    render();
+  });
+  // Antes de dibujar nada: nombres mal escritos al nombre de la lista
+  // ("elíptica" → "Elíptica"). Si fallara, la app sigue igual.
+  // Y los ejercicios vacíos de días anteriores, fuera.
+  workouts.fixNames().catch(() => {})
+    .then(() => cleanOldEmpty().catch(() => {}))
+    .then(render).then(welcomeOnce);
+})();
