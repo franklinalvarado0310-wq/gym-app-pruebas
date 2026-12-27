@@ -47,7 +47,7 @@
   --surface-2: #e3e7ec;
   --text: #14171b;
   --text-dim: #5b6570;
-  --accent: #12884a;
+  --accent: #0e763f;
   --accent-text: #ffffff;
   --danger: #d32f2f;
   --warning: #b7791f;
@@ -73,6 +73,8 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* Texto solo para el lector de pantalla */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 html, body {
   margin: 0;
@@ -685,23 +687,31 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 
 /* ===== Portada: botones de división (ui.js, showHome) ===== */
 .home-title { margin: 4px 0 12px; }
-.split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.split-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* Figura a la izquierda; a su lado, el nombre y cuándo se entrenó, centrados en alto */
 .split-tile {
-  display: grid; justify-items: center; align-content: start; gap: 4px;
-  padding: 12px 8px 10px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr;
+  column-gap: 7px; row-gap: 2px; justify-items: start;
+  min-height: 96px; padding: 10px 6px 10px 8px;
   background: var(--surface); color: var(--text);
   border: 1px solid var(--surface-2); border-radius: var(--radius);
-  font: inherit; cursor: pointer;
+  font: inherit; text-align: left; cursor: pointer;
 }
 .split-tile:active { background: var(--surface-2); transform: scale(0.98); }
-.split-tile .body-figure { gap: 10px; }
-.split-tile .body-figure-both .body-svg { height: 132px; }
+.split-tile .body-figure { grid-column: 1; grid-row: 1 / -1; align-self: center; gap: 2px; }
+.split-tile .body-figure-both .body-svg { height: 76px; width: auto; }
 .split-tile .body-caption { display: none; }   /* sin "Frente"/"Espalda": no cabe */
-.split-tile-name { font-weight: 600; font-size: 1.05rem; line-height: 1.2; text-align: center; }
-.split-tile-ago { color: var(--text-dim); font-size: 0.8rem; line-height: 1.2; }
-/* Dibujo de Cardio (corazón) y Personalizado (lápiz): mismo alto que las figuras */
-.split-icon { display: block; height: 132px; width: 112px; padding: 22px 12px; color: var(--accent); }
-.list-header a.link-btn { display: inline-flex; align-items: center; text-decoration: none; }
+.split-tile-name { grid-column: 2; grid-row: 2; font-weight: 600; font-size: 0.96rem; line-height: 1.2; }
+.split-tile-ago { grid-column: 2; grid-row: 3; color: var(--text-dim); font-size: 0.8rem; line-height: 1.2; }
+@media (max-width: 365px) { .split-tile-name { font-size: 0.92rem; } }   /* "completo" sin tocar el borde */
+/* Cardio (corazón) y Personalizado (lápiz): el dibujo encima del nombre */
+.split-tile-icon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+.split-icon { display: block; height: 36px; width: 36px; color: var(--accent); }
+/* "Ver todos" */
+.list-header a.link-btn {
+  display: inline-flex; align-items: center; text-decoration: none;
+  background: var(--surface-2); border: 0; border-radius: 12px; font-weight: 600;
+}
 
 /* ===== Portada: "Tu semana" (ui.js, weekCard) ===== */
 .week-card {
@@ -720,6 +730,18 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 }
 .week-arrow:active { transform: scale(0.95); }
 .week-arrow:disabled { opacity: 0.3; cursor: default; transform: none; }
+/* Días de la semana: letra y, debajo, ✓ (entrenado), círculo de rayitas (te
+   toca) o solo el número. Hoy, con la letra resaltada. */
+.week-days { display: grid; grid-template-columns: repeat(7, 1fr); margin: 0 0 8px; padding: 0; list-style: none; }
+.week-day { position: relative; display: grid; justify-items: center; gap: 2px; }
+.week-day-letter { padding: 0 7px; border-radius: 8px; color: var(--text-dim); font-size: 0.82rem; line-height: 1.2; }
+.week-day-mark {
+  display: grid; place-items: center; width: 32px; height: 32px;
+  border: 2px solid transparent; border-radius: 50%; color: var(--text-dim); font-size: 0.88rem;
+}
+.is-planned .week-day-mark { border: 2px dashed var(--accent); color: var(--text); font-weight: 600; }
+.is-trained .week-day-mark { background: var(--accent); color: var(--accent-text); font-size: 1.05rem; font-weight: 800; }
+.is-today .week-day-letter { background: var(--text); color: var(--bg); font-weight: 700; }
 .week-figure .body-svg { height: 260px; }   /* grande para ver los colores y tocar con el dedo */
 /* Lo no entrenado, todo del mismo gris: también lo que no es músculo de la
    app (cara, manos, serrato...); si no, el frente, que tiene más de eso, se
@@ -1159,6 +1181,8 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
   border: 2px solid var(--accent); cursor: pointer;
 }
 .routine-today.is-rest { border-color: var(--surface-2); }
+.routine-today.is-training { background: var(--accent); }
+.routine-today.is-training, .routine-today.is-training * { color: var(--accent-text); }
 .routine-today-text { display: grid; gap: 3px; min-width: 0; }
 .routine-today-title { font-size: 1.2rem; font-weight: 700; }
 .routine-today.is-rest .routine-today-title { font-size: 1.05rem; font-weight: 600; color: var(--text-dim); }

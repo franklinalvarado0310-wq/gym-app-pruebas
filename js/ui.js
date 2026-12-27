@@ -134,7 +134,7 @@
   function showHome({ recent, lastBySplit, backup, greeting, week, weight, routine }, { onStartSplit, onCustom, onBackup, onWeek, onRoutineToday }) {
     const B = window.GymApp.body;
 
-    // Botón grande de una división: figura (frente y espalda), nombre y
+    // Botón de una división: figura (frente y espalda) y, a su lado, nombre y
     // cuándo se entrenó por última vez (si nunca, nada). Cardio y
     // Personalizado no tienen músculos fijos: llevan un dibujo (corazón y
     // lápiz). Personalizado abre el formulario para elegir los músculos.
@@ -143,7 +143,7 @@
       figure.setAttribute('aria-hidden', 'true');
       const ago = lastBySplit[s.code];
       return el('button', {
-        class: 'split-tile', type: 'button',
+        class: 'split-tile' + (SPLIT_ICONS[s.code] ? ' split-tile-icon' : ''), type: 'button',
         onclick: () => (s.code === 'custom' ? onCustom() : onStartSplit(s.code))
       },
         figure,
@@ -158,7 +158,7 @@
       if (!routine || !routine.hasDays) return null;
       const arrow = el('span', { class: 'weight-row-arrow', 'aria-hidden': 'true', text: '›' });
       if (routine.day) {
-        return el('button', { class: 'card routine-today', type: 'button', onclick: onRoutineToday },
+        return el('button', { class: 'card routine-today is-training', type: 'button', onclick: onRoutineToday },
           el('span', { class: 'routine-today-text' },
             el('span', { class: 'routine-today-title', text: 'Hoy toca: ' + routine.day.splitLabel }),
             el('span', { class: 'routine-today-sub', text: (routine.done ? 'Ya has entrenado hoy ✓' : countText(routine.count, 'ejercicio', 'ejercicios'))
@@ -205,6 +205,23 @@
               el('div', { class: 'card-sub', text: W.listSubtitle(w) }))))),
       el('p', { class: 'credits-link' }, el('a', { href: 'creditos.html' }, 'Créditos'))
     );
+  }
+
+  // Fila de días de "Tu semana" (L M X J V S D): ✓ los entrenados y un círculo
+  // de rayitas los que tocan por la rutina. Los demás, solo el número.
+  function weekDaysRow(days) {
+    const names = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    return el('ol', { class: 'week-days', 'aria-label': 'Días de la semana' }, days.map((day, i) => {
+      const number = String(Number(day.date.slice(8)));
+      const says = names[i] + ' ' + number + (day.today ? ', hoy' : '')
+        + (day.trained ? ', entrenado' : day.planned ? ', te toca' : '');
+      return el('li', {
+        class: 'week-day' + (day.trained ? ' is-trained' : day.planned ? ' is-planned' : '') + (day.today ? ' is-today' : '')
+      },
+        el('span', { class: 'sr-only', text: says }),
+        el('span', { class: 'week-day-letter', 'aria-hidden': 'true', text: 'LMXJVSD'[i] }),
+        el('span', { class: 'week-day-mark', 'aria-hidden': 'true', text: day.trained ? '✓' : number }));
+    }));
   }
 
   // Tarjeta "Tu semana" de la portada: qué semana es, la figura con cada
@@ -323,6 +340,7 @@
         el('p', { class: 'week-label', 'aria-live': 'polite', text: week.label }),
         el('button', Object.assign({ class: 'week-arrow week-next', type: 'button', 'aria-label': 'Semana siguiente',
           onclick: () => go(week.offset + 1) }, isCurrent ? { disabled: '' } : {}), '›')),
+      weekDaysRow(week.days),
       figure,
       // Semana sin entrenos: un mensaje en vez de la leyenda y los ceros.
       week.workouts === 0

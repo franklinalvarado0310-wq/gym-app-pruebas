@@ -1043,6 +1043,22 @@
     return days;
   }
 
+  // Los siete días de una semana, de lunes a domingo, para la fila de días de
+  // "Tu semana": { date, trained (algún entreno con algo apuntado), planned
+  // (toca por la rutina en uso: solo hoy o más adelante, y si aún no se ha
+  // entrenado), today }. Un día pasado en el que tocaba y no se fue no se marca.
+  function weekDays(start, trainedDates, routine) {
+    const [y, m, d] = start.split('-').map(Number);
+    const today = todayISO();
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = todayISO(new Date(y, m - 1, d + i));
+      const trained = trainedDates.has(date);
+      const planned = !trained && date >= today
+        && Boolean(routine && routine.days.some(day => day.weekday === i + 1 && day.split));
+      return { date, trained, planned, today: date === today };
+    });
+  }
+
   // Resumen de una semana (offset como en weekRange; nunca después de esta).
   // Cuenta lo mismo que "Tu progreso": series con ✓ (o todas las que tienen
   // repeticiones si ese ejercicio no tiene ninguna marcada en el entreno) y
@@ -1050,17 +1066,20 @@
   // músculo principal del ejercicio (el del catálogo); las de ejercicios sin
   // músculo solo cuentan en el total.
   // Devuelve { offset, start, end, label, workouts, sets, cardioMinutes,
-  //   muscles: { chest: 12, ... } }.
+  //   muscles: { chest: 12, ... }, days (ver weekDays) }.
   async function weekStats(offset = 0) {
     offset = Math.min(0, Math.round(offset) || 0);
-    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+    const [all, catalog, routines] = await Promise.all([
+      storage.getAllWorkouts(), storage.getCatalog(), storage.getRoutines()]);
     const { start, end } = weekRange(offset);
+    const trainedDates = new Set();
     const muscleOf = new Map(catalog.map(entry => [entry.id, entry.muscle]));
     const muscles = {};
     let workoutCount = 0, totalSets = 0, seconds = 0;
     all.forEach(w => {
       if (w.date < start || w.date > end || !workoutHasData(w)) return;
       workoutCount++;
+      trainedDates.add(w.date);
       seconds += cardioSeconds(w);
       w.exercises.forEach(ex => {
         if (ex.cardio) return;
@@ -1077,7 +1096,8 @@
       workouts: workoutCount,
       sets: totalSets,
       cardioMinutes: Math.round(seconds / 60),
-      muscles
+      muscles,
+      days: weekDays(start, trainedDates, offset === 0 ? routines.find(r => r.active) : null)
     };
   }
 
