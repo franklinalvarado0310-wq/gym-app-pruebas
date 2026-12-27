@@ -102,7 +102,7 @@ body {
   border-bottom: 1px solid var(--surface-2);
 }
 /* Mismo ancho que el contenido, para que el título quede alineado con él */
-.topbar h1 { max-width: 600px; margin: 0 auto; font-size: 1.5rem; }
+.topbar h1 { max-width: 600px; margin: 0 auto; font-size: min(1.5rem, 7.3vw); }
 /* En la app: título a la izquierda y ⚙️ a la derecha */
 .topbar-inner { max-width: 600px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .topbar-inner h1 { margin: 0; }
@@ -335,6 +335,16 @@ main {
   text-align: center;
 }
 .num-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* El objetivo en gris ("10–15") cabe también con la letra del móvil grande */
+.num-input[placeholder*="–"]::placeholder { font-size: min(1.2rem, 5.5vw); }
+
+/* "¿Cuántas has hecho?" (ui.js, amountPicker): − número + bien grandes */
+.amount-row { display: grid; grid-template-columns: 1fr minmax(70px, auto) 1fr; align-items: center; gap: 8px; margin-top: 12px; }
+.amount-label { grid-column: 1 / -1; color: var(--text-dim); text-align: center; }
+.amount-row .step-btn { min-height: 60px; font-size: 1.7rem; }
+.amount-row .step-btn:disabled { opacity: 0.4; }
+.amount-row + .modal-actions { margin-top: 20px; }
+.amount-value { font-size: 2rem; font-weight: 700; text-align: center; }
 
 /* Bloque de cardio: tiempo a todo lo ancho y las demás casillas de dos en dos */
 .cardio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; }
@@ -564,7 +574,7 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .settings-choice { justify-content: space-between; }
 .settings-choice-wide { flex-direction: column; align-items: stretch; gap: 10px; }
 .settings-choice-wide .segmented { width: 100%; }
-.settings-choice-wide .segmented-btn { flex: 1; padding: 0 6px; }
+.settings-choice-wide .segmented-btn { flex: 1 1 auto; padding: 0 4px; font-size: min(1em, 4.8vw); }
 /* Dos o tres botones juntos, uno encendido */
 .segmented { display: flex; flex: none; padding: 3px; background: var(--bg); border-radius: 12px; border: 1px solid var(--surface-2); }
 .segmented-btn {
@@ -711,9 +721,9 @@ main > .home-title:first-child { margin-top: 0; }
 .split-tile .body-figure { grid-column: 1; grid-row: 1 / -1; align-self: center; gap: 2px; }
 .split-tile .body-figure-both .body-svg { height: 76px; width: auto; }
 .split-tile .body-caption { display: none; }   /* sin "Frente"/"Espalda": no cabe */
-.split-tile-name { grid-column: 2; grid-row: 2; font-weight: 600; font-size: 0.96rem; line-height: 1.2; }
+.split-tile-name { grid-column: 2; grid-row: 2; font-weight: 600; font-size: min(0.96rem, 4.6vw); line-height: 1.2; max-width: 100%; overflow-wrap: anywhere; }
 .split-tile-ago { grid-column: 2; grid-row: 3; color: var(--text-dim); font-size: 0.8rem; line-height: 1.2; }
-@media (max-width: 365px) { .split-tile-name { font-size: 0.92rem; } }   /* "completo" sin tocar el borde */
+@media (max-width: 365px) { .split-tile-name { font-size: min(0.92rem, 4.6vw); } }   /* "completo" sin tocar el borde */
 /* Cardio (corazón) y Personalizado (lápiz): el dibujo encima del nombre */
 .split-tile-icon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
 .split-icon { display: block; height: 36px; width: 36px; color: var(--accent); }

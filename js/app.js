@@ -364,7 +364,9 @@
     const week = await workouts.weekStats(0);   // "Tu semana": siempre empieza en esta semana
     const weight = await profile.latestWeight();   // fila "Mi peso"
     const routine = await routines.todayInfo();     // "Hoy toca"
-    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week, weight, routine }, {
+    const firstTime = recent.length === 0 && (await routines.list()).length === 0;   // "¿Primera vez?"
+    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week, weight, routine, firstTime }, {
+      onExample: safely(copyExample),
       onRoutineToday: safely(() => startRoutineDay(routine, routine.day.id)),
       onOtherDay: safely(pickOtherDay),
       onBackup: exportBackup,
@@ -474,20 +476,22 @@
       onBack: () => goBackOr('/'),
       onOpen: id => goTo(routinePath(id)),
       onNew: async () => goTo(routinePath(await routines.create())),
-      // La rutina de ejemplo: primero lo que es (y el aviso de salud); al
-      // aceptar, se copia en "Mis rutinas" y se abre para cambiarla.
-      onExample: async () => {
-        const yes = await ui.ask({
-          title: 'Rutina de ejemplo',
-          message: routines.EXAMPLE_TEXT + '\n\n' + routines.EXAMPLE_NOTE + '\n\nAviso de salud: ' + HEALTH_NOTICE,
-          buttons: [{ label: 'Copiar y usarla', value: true, kind: 'primary', focus: true }, { label: 'Cancelar', value: false }]
-        });
-        if (!yes) return;
-        const id = await routines.copyExample();
-        goTo(routinePath(id));
-        ui.showToast('Rutina de ejemplo copiada: cámbiala a tu gusto');
-      }
+      onExample: copyExample
     });
+  }
+
+  // La rutina de ejemplo: primero lo que es (y el aviso de salud); al
+  // aceptar, se copia en "Mis rutinas" y se abre para cambiarla.
+  async function copyExample() {
+    const yes = await ui.ask({
+      title: 'Rutina de ejemplo',
+      message: routines.EXAMPLE_TEXT + '\n\n' + routines.EXAMPLE_NOTE + '\n\nAviso de salud: ' + HEALTH_NOTICE,
+      buttons: [{ label: 'Copiar y usarla', value: true, kind: 'primary', focus: true }, { label: 'Cancelar', value: false }]
+    });
+    if (!yes) return;
+    const id = await routines.copyExample();
+    goTo(routinePath(id));
+    ui.showToast('Rutina de ejemplo copiada: cámbiala a tu gusto');
   }
 
   async function showRoutine(id) {
@@ -899,7 +903,21 @@
   });
   timer.ready.then(() => timer.onChange(updateRestBar));
 
-  window.addEventListener('hashchange', () => {
+  // "Atrás" del móvil con una ventana abierta: solo se cierra la ventana. El
+  // navegador ya ha retrocedido, así que se vuelve adelante sin redibujar.
+  let returnTo = null;
+  window.addEventListener('hashchange', event => {
+    if (returnTo) {
+      const back = event.newURL === returnTo;
+      returnTo = null;
+      if (back) return;
+    } else if (ui.closeDialog()) {
+      returnTo = event.oldURL;
+      history.forward();
+      // Si no se pudiera volver adelante, se dibuja la pantalla en la que estamos.
+      setTimeout(() => { if (returnTo) { returnTo = null; navigations++; render(); } }, 800);
+      return;
+    }
     navigations++;
     render();
   });

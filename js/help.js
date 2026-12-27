@@ -21,7 +21,7 @@
       steps: [
         'Cada fila es una serie: escribe las repeticiones (Reps) y el peso (kg o lb).',
         'Al tocar una casilla salen debajo los botones − y +, para cambiar el número sin escribirlo. Cuánto cambia el peso se elige en Ajustes › Rutinas y progresión.',
-        'Al terminar la serie, toca ✓: la fila se pone verde y empieza el descanso.',
+        'Al terminar la serie, toca ✓: la fila se pone verde y empieza el descanso. Si no has puesto las repeticiones, te pregunta cuántas has hecho.',
         'Arriba del entreno de hoy, la barra se llena con cada ✓ y te dice cuántas series llevas ("5 de 12 series"). Las máquinas de cardio cuentan al tocar ✓ Hecho.',
         '"+ Añadir serie" copia la serie anterior. La ✕ de la fila la borra.',
         'En los ejercicios por tiempo, como la Plancha, se apuntan segundos (Seg) en vez de repeticiones: 90 es minuto y medio. Para cambiar cómo se apunta un ejercicio, toca la línea de su músculo (✎) › "Se apunta en".',

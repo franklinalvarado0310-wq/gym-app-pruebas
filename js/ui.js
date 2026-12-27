@@ -135,7 +135,8 @@
   // week: resumen de la semana para "Tu semana" (ver workouts.weekStats);
   //   onWeek(offset) da el de otra semana (flechas ‹ ›).
   // routine: lo de routines.todayInfo (null si no hay rutina activa).
-  function showHome({ recent, lastBySplit, backup, greeting, week, weight, routine }, { onStartSplit, onCustom, onBackup, onWeek, onRoutineToday, onOtherDay }) {
+  // firstTime: sin entrenos ni rutinas; ofrece la rutina de ejemplo (onExample).
+  function showHome({ recent, lastBySplit, backup, greeting, week, weight, routine, firstTime }, { onExample, onStartSplit, onCustom, onBackup, onWeek, onRoutineToday, onOtherDay }) {
     const B = window.GymApp.body;
 
     // Botón de una división: figura (frente y espalda) y, a su lado, nombre y
@@ -181,6 +182,13 @@
       greeting ? el('h2', { class: 'home-greeting', text: greeting }) : null,
       backup.overdue ? backupBanner(backup, onBackup) : null,
       routineCard(),
+      firstTime
+        ? el('button', { class: 'card routine-today is-training first-time', type: 'button', onclick: onExample },
+            el('span', { class: 'routine-today-text' },
+              el('span', { class: 'routine-today-title', text: '¿Primera vez?' }),
+              el('span', { class: 'routine-today-sub', text: 'Empieza con la rutina de ejemplo' })),
+            el('span', { class: 'weight-row-arrow', 'aria-hidden': 'true', text: '›' }))
+        : null,
       // Con rutina: "Hacer otro día" para cambiar el de hoy sin tocar la rutina.
       el('div', { class: 'list-header home-title' },
         el('h2', { class: 'section-title', text: 'Entrenar hoy' }),
@@ -860,12 +868,11 @@
     }
 
     // "Recomendados" abierto o cerrado (se recuerda mientras se ve el entreno).
-    // Al empezar: cerrado en los músculos; en Cardio, abierto en un entreno
-    // de Cardio o si aún no tienes máquinas tuyas.
+    // Al empezar: cerrado; solo sale abierto el de Cardio en un entreno de Cardio.
     function recOpen(section) {
       const key = 'rec:' + sectionKey(section);
       if (opened.has(key)) return opened.get(key);
-      return section === C.CARDIO && (isCardioWorkout || machines.mine.length === 0);
+      return section === C.CARDIO && isCardioWorkout;
     }
     function recToggle(section) {
       return open => opened.set('rec:' + sectionKey(section), open);
@@ -1676,6 +1683,8 @@
         class: 'icon-btn set-done-btn', type: 'button',
         'aria-label': 'Serie ' + (index + 1) + ' hecha', 'aria-pressed': String(!!set.done),
         onclick: async () => {
+          // Sin repeticiones (o segundos) apuntadas no se da por hecha: pregunta cuántas.
+          if (!set.done && !(parseFloat(repsInput.value.replace(',', '.')) > 0) && !(await askAmount())) return;
           const done = await run(() => actions.onToggleSetDone(ex.id, index, ex.exerciseId));
           if (done === undefined) return;
           set.done = done;
@@ -1687,6 +1696,26 @@
           if (row.nextElementSibling && row.nextElementSibling.classList.contains('set-stepper')) row.nextElementSibling.remove();
         }
       }, '✓');
+      // Pregunta lo que se ha hecho y lo guarda. Devuelve false si se cancela.
+      // Propone lo de la serie de antes o, si no hay, el mínimo del objetivo.
+      async function askAmount() {
+        const before = index > 0 ? [...rows[index - 1].querySelectorAll('.num-input')].map(i => parseFloat(i.value.replace(',', '.')) || 0) : [0, 0];
+        const askKg = !timed && !ballast && !(parseFloat(kgInput.value.replace(',', '.')) > 0);
+        const answer = await amountPicker({
+          name: ex.name + ' · Serie ' + n, timed, perSide: Boolean(info && info.perSide),
+          amount: (!timed && before[0]) || (ex.target && ex.target.min) || (timed ? 30 : 10),
+          kg: askKg ? before[1] : null, kgStep
+        });
+        if (!answer) return false;
+        const amount = await run(() => actions.onUpdateSet(ex.id, index, amountField, String(answer.amount)));
+        if (amount === undefined) return false;
+        repsInput.value = W.displayNumber(amount);
+        if (answer.kg) {
+          const kg = await run(() => actions.onUpdateSet(ex.id, index, 'kg', String(answer.kg).replace('.', ',')));
+          if (kg !== undefined) kgInput.value = U.display(kg);
+        }
+        return true;
+      }
       // Con la casilla vacía, "+" empieza por el mínimo del objetivo (o por un paso).
       repsInput.addEventListener('focus', () => showStepper(row, repsInput, timed ? 5 : 1,
         timed ? 'segundos' : 'repeticiones', (ex.target && ex.target.min) || (timed ? 5 : 1)));
@@ -2019,8 +2048,13 @@
       if (closed) return;
       closed = true;
       overlay.remove();
-      window.removeEventListener('popstate', close);
+      window.removeEventListener('popstate', onBackKey);
       document.removeEventListener('keydown', onKey);
+    }
+    // "Atrás" del móvil: si hay una pregunta encima, se cierra solo la pregunta.
+    function onBackKey() {
+      if (closeDialog()) history.pushState({ photoViewer: true }, '');
+      else close();
     }
     // Cerrar con el botón de la app: se quita también el paso añadido al historial.
     function closeAndBack() {
@@ -2069,7 +2103,7 @@
     // El "atrás" del móvil cierra la foto: se añade un paso al historial
     // (sin cambiar la dirección, así la app no cambia de pantalla).
     history.pushState({ photoViewer: true }, '');
-    window.addEventListener('popstate', close);
+    window.addEventListener('popstate', onBackKey);
     document.addEventListener('keydown', onKey);
     document.body.append(overlay);
     overlay.querySelector('.photo-viewer-close').focus();
@@ -2582,11 +2616,11 @@
 
     function themeRow() {
       return choiceRow({
-        label: 'Tema', wide: true,
+        label: 'Tema', sub: 'Automático: igual que tu móvil', wide: true,
         options: [
           { value: 'dark', text: 'Oscuro' },
           { value: 'light', text: 'Claro' },
-          { value: 'auto', text: 'Como el móvil' }
+          { value: 'auto', text: 'Automático' }
         ],
         current: info.theme, onPick: actions.onSetTheme
       });
@@ -3125,6 +3159,59 @@
     });
   }
 
+  // Ventana al tocar ✓ en una serie sin repeticiones: "¿Cuántas has hecho?"
+  // con − y + grandes. kg: peso propuesto (null = no se pregunta).
+  // Devuelve { amount, kg } o null si se cancela.
+  function amountPicker({ name, timed, perSide, amount, kg, kgStep }) {
+    return new Promise(resolve => {
+      const value = { amount, kg };
+      const previous = document.activeElement;
+      const onKey = event => { if (event.key === 'Escape') close(null); };
+      function close(result) {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        if (previous && previous.focus) previous.focus();
+        resolve(result);
+      }
+      function stepper(key, label, step, lo, hi) {
+        const shown = el('span', { class: 'amount-value', 'aria-live': 'polite' });
+        const minus = el('button', { class: 'step-btn', type: 'button', 'aria-label': label + ': menos', onclick: () => change(-step) }, '−');
+        const plus = el('button', { class: 'step-btn', type: 'button', 'aria-label': label + ': más', onclick: () => change(step) }, '+');
+        function change(delta) {
+          value[key] = Math.min(hi, Math.max(lo, Math.round((value[key] + delta) * 100) / 100));
+          shown.textContent = W.displayNumber(value[key]) || '0';
+          minus.disabled = value[key] <= lo;
+          plus.disabled = value[key] >= hi;
+        }
+        change(0);
+        return el('div', { class: 'amount-row', role: 'group', 'aria-label': label },
+          el('span', { class: 'amount-label', text: label }), minus, shown, plus);
+      }
+      const side = perSide ? ' por lado' : '';
+      const okBtn = el('button', { class: 'btn btn-block btn-primary', type: 'button', onclick: () => close({ ...value }) }, '✓ Hecha');
+      const overlay = el('div', { class: 'modal-backdrop', onclick: event => { if (event.target === overlay) close(null); } },
+        el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'amount-title' },
+          el('h2', { class: 'modal-title', id: 'amount-title', text: timed ? '¿Cuántos segundos has aguantado?' : '¿Cuántas has hecho?' }),
+          el('p', { class: 'modal-text', text: name }),
+          timed ? stepper('amount', 'Segundos' + side, 5, 5, 600) : stepper('amount', 'Repeticiones' + side, 1, 1, 100),
+          kg === null ? null : stepper('kg', 'Peso (' + U.get() + ')', kgStep, 0, 999),
+          el('div', { class: 'modal-actions' },
+            okBtn,
+            el('button', { class: 'btn btn-block btn-secondary', type: 'button', onclick: () => close(null) }, 'Cancelar'))));
+      document.body.append(overlay);
+      document.addEventListener('keydown', onKey);
+      okBtn.focus();
+    });
+  }
+
+  // Si hay una ventana abierta (pregunta, elegir ejercicio...), la cierra
+  // como "Cancelar" y devuelve true. Lo usa el "atrás" del móvil.
+  function closeDialog() {
+    if (!document.querySelector('.modal-backdrop')) return false;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    return true;
+  }
+
   // Ventana para cambiar el objetivo de un ejercicio de la rutina:
   // series (no en cardio), mínimo y máximo con −/+. Devuelve
   // { sets, min, max } o null.
@@ -3189,5 +3276,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { navBar, showProgress, showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showRoutines, showRoutineEditor, pickExercise, targetPicker, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
+  window.GymApp.ui = { navBar, showProgress, showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showRoutines, showRoutineEditor, pickExercise, targetPicker, closeDialog, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
 })();

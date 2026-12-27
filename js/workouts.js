@@ -334,7 +334,8 @@
       let removedExercises = 0, deletedWorkouts = 0;
       for (const workout of await storage.getAllWorkouts()) {
         if (workout.date >= today) continue;
-        const kept = workout.exercises.filter(exerciseHasData);
+        // Uno con alguna serie con ✓ se hizo de verdad: no se quita aunque no tenga números.
+        const kept = workout.exercises.filter(ex => exerciseHasData(ex) || ex.sets.some(s => s.done));
         // Las series sugeridas que no se tocaron se quitan (sin aviso).
         let leftovers = false;
         kept.forEach(ex => {
