@@ -1,5 +1,5 @@
 ﻿<#
-  subir-a-pruebas.ps1 — copia la app de verdad (Documentosgym-app) a la app de
+  subir-a-pruebas.ps1 — copia la app de verdad (Proyectos\Gym\app) a la app de
   PRUEBAS, le hace los cambios de la versión de pruebas y la sube a GitHub
   (https://franklinalvarado0310-wq.github.io/gym-app-pruebas/).
 
@@ -24,7 +24,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$Origen = 'C:\Users\Franklin\Documents\Documentosgym-app'
+$Origen = 'C:\Users\Franklin\Documents\Proyectos\Gym\app'
 $Destino = $PSScriptRoot
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $ahora = Get-Date
@@ -61,14 +61,26 @@ $files = @([regex]::Matches($list.Groups[1].Value, "'\./([^']+)'") | ForEach-Obj
 
 # 2. Copiar la app (sobrescribe la copia anterior). Los archivos que ya no son
 #    de la app se quitan; si no se pueden quitar, se avisa (no para la subida).
+#    Los archivos con el mismo contenido (hash) no se vuelven a copiar: el
+#    antivirus (Avast, protección contra ransomware) bloquea que se sobrescriban
+#    imágenes y .txt. Los cambios de pruebas (punto 3) se hacen siempre después,
+#    también en los archivos que no se han copiado.
+$iguales = 0
 $keep = @('subir-a-pruebas.ps1', 'LEEME.md')
 foreach ($file in $files) {
   $src = Join-Path $Origen $file
   if (-not (Test-Path $src)) { throw "Falta el archivo $file en la app de verdad. No se sube nada." }
   $dst = Join-Path $Destino ($file -replace '/', '\')
   New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
-  Copy-Item $src $dst -Force
+  if ((Test-Path -LiteralPath $dst) -and
+      (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash) {
+    $iguales++
+    continue
+  }
+  try { Copy-Item $src $dst -Force }
+  catch { throw "No se ha podido copiar $file (puede que lo bloquee el antivirus). No se sube nada. Error: $($_.Exception.Message)" }
 }
+Write-Host "Archivos idénticos que no se han vuelto a copiar: $iguales."
 $wanted = @($files | ForEach-Object { (Join-Path $Destino ($_ -replace '/', '\')).ToLower() })
 Get-ChildItem $Destino -Recurse -File -Force |
   Where-Object { $_.FullName -notmatch '\\\.git\\' -and $keep -notcontains $_.Name -and $wanted -notcontains $_.FullName.ToLower() } |
