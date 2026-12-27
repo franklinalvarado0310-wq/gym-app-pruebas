@@ -338,6 +338,18 @@ main {
 /* El objetivo en gris ("10–15") cabe también con la letra del móvil grande */
 .num-input[placeholder*="–"]::placeholder { font-size: min(1.2rem, 5.5vw); }
 
+/* "Terminar entreno" y su resumen (ui.js, finishDialog) */
+.finish-btn { margin-top: 22px; }
+.finish-stats { display: flex; gap: 8px; margin: 14px 0; }
+.finish-stat { flex: 1; display: grid; gap: 2px; justify-items: center; padding: 12px 4px; background: var(--bg); border-radius: 12px; text-align: center; }
+.finish-stat strong { font-size: 1.5rem; line-height: 1.1; }
+.finish-stat span { color: var(--text-dim); font-size: 0.85rem; }
+.finish-records { display: grid; gap: 8px; margin: 0 0 14px; padding: 12px; border: 1px solid var(--warning); border-radius: 12px; }
+.finish-records h3 { margin: 0; font-size: 1rem; }
+.finish-records p { display: grid; margin: 0; }
+.finish-records span { color: var(--text-dim); }
+.finish-next { margin: 0 0 14px; color: var(--text-dim); }
+
 /* "¿Cuántas has hecho?" (ui.js, amountPicker): − número + bien grandes */
 .amount-row { display: grid; grid-template-columns: 1fr minmax(70px, auto) 1fr; align-items: center; gap: 8px; margin-top: 12px; }
 .amount-label { grid-column: 1 / -1; color: var(--text-dim); text-align: center; }

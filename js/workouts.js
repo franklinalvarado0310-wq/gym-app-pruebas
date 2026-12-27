@@ -126,6 +126,64 @@
     return (await listWorkouts()).find(w => w.date === today && w.split === split && workoutHasData(w)) || null;
   }
 
+  // Resumen para "Terminar entreno": { title, sets, kg (kilos movidos: peso ×
+  // repeticiones, los dos lados), cardioSeconds, pending (series y máquinas
+  // sin hacer), records }. records: como checkRecord, uno por ejercicio,
+  // comparado con los demás entrenos.
+  async function finishSummary(id) {
+    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+    const workout = all.find(w => w.id === id);
+    const others = all.filter(w => w.id !== id);
+    let sets = 0, kg = 0, pending = 0;
+    const records = [], seen = new Set();
+    for (const ex of workout.exercises) {
+      const entry = catalog.find(c => c.id === ex.exerciseId);
+      if (ex.cardio) {
+        if (!(ex.cardio.seconds > 0)) pending++;
+        else if (!seen.has(ex.exerciseId)) records.push(await checkCardioRecord(id, ex.id));
+        seen.add(ex.exerciseId);
+        continue;
+      }
+      const done = countedSets(ex);
+      sets += done.length;
+      pending += ex.sets.length - done.length;
+      if (!isBodyweight(entry) && !isTimed(entry)) {
+        done.forEach(s => { kg += (s.kg || 0) * s.reps * (entry && entry.perSide ? 2 : 1); });
+      }
+      if (seen.has(ex.exerciseId)) continue;
+      seen.add(ex.exerciseId);
+      const same = e => e.exerciseId === ex.exerciseId;
+      const counts = measuredSet(entry);
+      records.push(bestOf(entry,
+        workout.exercises.filter(same).flatMap(countedSets).filter(counts),
+        others.flatMap(w => w.exercises.filter(same)).flatMap(countedSets).filter(counts)));
+    }
+    return {
+      title: workoutTitle(workout), sets, kg, cardioSeconds: cardioSeconds(workout),
+      pending, records: records.filter(Boolean)
+    };
+  }
+
+  // El récord de "mine" (series de un entreno) frente a "others" (las de los
+  // demás), con la misma forma que checkRecord; null si no lo hay o si es la
+  // primera vez que se hace el ejercicio.
+  function bestOf(entry, mine, others) {
+    if (!mine.length || !others.length) return null;
+    const top = (list, value) => list.reduce((a, b) => (value(b) > value(a) ? b : a));
+    const beats = (type, value) => {
+      const set = top(mine, value);
+      return value(set) > value(top(others, value)) ? {
+        type, name: entry ? entry.name : '', kg: set.kg || 0, reps: set.reps,
+        seconds: set.seconds || 0, perSide: Boolean(entry && entry.perSide)
+      } : null;
+    };
+    const byKg = s => s.kg || 0, byReps = s => s.reps;
+    if (isTimed(entry)) return beats('hold', s => s.seconds);
+    if (isBodyweight(entry)) return beats('ballast', byKg) || beats('reps', byReps);
+    if (![...mine, ...others].some(s => s.kg > 0)) return beats('reps', byReps);
+    return beats('weight', byKg) || beats('set', s => (s.kg > 0 ? strength(s) : 0));
+  }
+
   // Días que van de una fecha (AAAA-MM-DD) a hoy.
   function daysAgo(iso) {
     const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -1497,6 +1555,7 @@
     startRoutineDay,
     setSuggestedWeight,
     startedToday,
+    finishSummary,
     checkSetInput,
     restoreSet,
     keepWeight,

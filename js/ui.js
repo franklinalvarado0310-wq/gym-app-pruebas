@@ -153,7 +153,8 @@
       },
         figure,
         el('span', { class: 'split-tile-name', text: s.label }),
-        ago ? el('span', { class: 'split-tile-ago', text: ago }) : null
+        // Si aún no se ha entrenado, qué músculos son ("Empuje" no lo dice).
+        ago || s.hint ? el('span', { class: 'split-tile-ago', text: ago || s.hint }) : null
       );
     }
 
@@ -724,7 +725,7 @@
               if (n === 0) { run(() => actions.onHome({ discard: false })); return; }
               const choice = await ask({
                 title: '¿Guardar este entreno?',
-                message: 'Tiene ' + countText(n) + '.',
+                message: 'Tiene ' + countText(n) + '. Si tocas «No guardar», se borra.',
                 buttons: [
                   { label: 'Guardar', value: 'save', kind: 'primary', focus: true },
                   { label: 'No guardar', value: 'discard', kind: 'danger' },
@@ -837,7 +838,21 @@
     const nameKey = window.GymApp.utils.nameKey;
 
     // section: sección donde se añade (un músculo, null = "Sin músculo", o Cardio).
-    function addTo(name, section) {
+    // Si ya está en el entreno, pregunta antes (para no repetirlo sin querer).
+    async function addTo(name, section) {
+      const there = workout.exercises.find(ex => nameKey(ex.name) === nameKey(name));
+      if (there) {
+        const choice = await ask({
+          title: there.name + ' ya está en este entreno',
+          buttons: [
+            { label: 'Ver el que ya está', value: 'go', kind: 'primary', focus: true },
+            { label: 'Añadir otra vez', value: 'add' },
+            { label: 'Cancelar', value: null }
+          ]
+        });
+        if (choice === 'go') scrollToExercise(there.id);
+        if (choice !== 'add') return undefined;
+      }
       return run(() => actions.onAddExercise(name, section));
     }
 
@@ -1001,7 +1016,42 @@
       : el('button', { class: 'link-btn', type: 'button', onclick: addCardio }, '+ Añadir cardio');
 
     screen('workout:' + workout.id, header, progressBar, overview, errorBox, sectionList,
-      el('div', { class: 'workout-links' }, editMuscles, addCardioLink));
+      el('div', { class: 'workout-links' }, editMuscles, addCardioLink),
+      // Solo en el entreno de hoy: enseña el resumen (todo está ya guardado).
+      workout.date === W.todayISO() && workout.exercises.length > 0
+        ? el('button', { class: 'btn btn-primary btn-block finish-btn', type: 'button', onclick: () => run(() => actions.onFinish()) }, 'Terminar entreno')
+        : null);
+  }
+
+  // Resumen de "Terminar entreno". stats: [{ value, label }]; records: [{ name,
+  // text }]; next: "Mañana: Piernas" o null. Devuelve true si se va a Inicio.
+  function finishDialog({ title, stats, records, next }) {
+    return new Promise(resolve => {
+      const previous = document.activeElement;
+      const onKey = event => { if (event.key === 'Escape') close(false); };
+      function close(result) {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        if (previous && previous.focus) previous.focus();
+        resolve(result);
+      }
+      const homeBtn = el('button', { class: 'btn btn-block btn-primary', type: 'button', onclick: () => close(true) }, 'Ir a Inicio');
+      const overlay = el('div', { class: 'modal-backdrop', onclick: event => { if (event.target === overlay) close(false); } },
+        el('div', { class: 'modal finish', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'finish-title' },
+          el('h2', { class: 'modal-title', id: 'finish-title', text: '¡Buen trabajo! 💪' }),
+          el('p', { class: 'modal-text', text: title + ' · hoy. Ya está todo guardado.' }),
+          el('div', { class: 'finish-stats' }, stats.map(s => el('div', { class: 'finish-stat' },
+            el('strong', { text: s.value }), el('span', { text: s.label })))),
+          records.length ? el('div', { class: 'finish-records' },
+            el('h3', { text: records.length === 1 ? '🏆 Un récord nuevo' : '🏆 ' + records.length + ' récords nuevos' }),
+            records.map(r => el('p', {}, el('strong', { text: r.name }), el('span', { text: r.text })))) : null,
+          next ? el('p', { class: 'finish-next', text: 'Lo próximo · ' + next }) : null,
+          el('div', { class: 'modal-actions' }, homeBtn,
+            el('button', { class: 'btn btn-block btn-secondary', type: 'button', onclick: () => close(false) }, 'Seguir en el entreno'))));
+      document.body.append(overlay);
+      document.addEventListener('keydown', onKey);
+      homeBtn.focus();
+    });
   }
 
   // Pregunta con el estilo de la app (en vez de la ventana del navegador).
@@ -3307,5 +3357,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { navBar, showProgress, showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showRoutines, showRoutineEditor, pickExercise, targetPicker, closeDialog, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
+  window.GymApp.ui = { navBar, showProgress, showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showRoutines, showRoutineEditor, pickExercise, targetPicker, closeDialog, finishDialog, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
 })();

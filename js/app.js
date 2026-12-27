@@ -80,6 +80,38 @@
         await redraw({ openDetailsFor, openMuscle: added.muscle });
         if (added.moved) ui.showToast(added.name + ' se ha guardado en ' + catalog.sectionLabel(added.muscle));
       },
+      // "Terminar entreno": avisa si no hay nada apuntado o quedan series, para
+      // el descanso y enseña el resumen. No cambia nada del entreno.
+      onFinish: async () => {
+        const done = await workouts.finishSummary(id);
+        if (done.sets === 0 && done.cardioSeconds === 0) {
+          await ui.ask({
+            title: 'Aún no has apuntado nada', message: 'Toca ✓ al hacer cada serie. En las máquinas de cardio, apunta el tiempo.',
+            buttons: [{ label: 'Entendido', value: true, kind: 'primary', focus: true }]
+          });
+          return;
+        }
+        if (done.pending > 0) {
+          const end = await ui.ask({
+            title: done.pending === 1 ? 'Te queda 1 sin hacer' : 'Te quedan ' + done.pending + ' sin hacer',
+            message: 'No pasa nada: lo que no hayas hecho no cuenta.',
+            buttons: [{ label: 'Terminar', value: true, kind: 'primary', focus: true }, { label: 'Seguir entrenando', value: false }]
+          });
+          if (!end) return;
+        }
+        timer.skip();
+        const plan = await routines.todayInfo();
+        const stats = [];
+        if (done.sets) stats.push({ value: String(done.sets), label: done.sets === 1 ? 'serie' : 'series' });
+        if (done.kg) stats.push({ value: Math.round(units.fromKg(done.kg)).toLocaleString('es-ES'), label: units.get() + ' movidos' });
+        if (done.cardioSeconds) stats.push({ value: String(Math.max(1, Math.round(done.cardioSeconds / 60))), label: 'min de cardio' });
+        const goHome = await ui.finishDialog({
+          title: done.title, stats,
+          records: done.records.map(r => ({ name: r.name, text: recordText(r).split('\n')[1] })),
+          next: plan && plan.next ? plan.next.when + ': ' + plan.next.day.splitLabel : null
+        });
+        if (goHome) goTo('/');
+      },
       // Borra el entreno (la pantalla ya ha pedido confirmación si hacía
       // falta) y vuelve a la pantalla anterior.
       onDiscard: async () => {
@@ -240,9 +272,13 @@
 
   // Aviso al batir un récord al marcar ✓ (ver workouts.checkRecord).
   function celebrateRecord(record) {
-    if (!record) return;
+    if (record) ui.showToast(recordText(record), { celebrate: true });
+  }
+
+  // "🏆 ¡Nuevo récord en Press banca!" y, en otra línea, cuál.
+  function recordText(record) {
     const side = record.perSide ? ' por lado' : '';
-    const text = {
+    return {
       weight: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg),
       set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps + side,
       reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones' + side,
@@ -252,7 +288,6 @@
       distance: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás distancia: ' + workouts.cardioValueText('distance', record.distance),
       both: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + workouts.cardioValueText('time', record.seconds) + ' · ' + workouts.cardioValueText('distance', record.distance)
     }[record.type];
-    ui.showToast(text, { celebrate: true });
   }
 
   // Pantalla "Ver ejercicio", abierta desde el entreno "id".
@@ -925,6 +960,15 @@
     onDismiss: () => timer.dismiss()
   });
   timer.ready.then(() => timer.onChange(updateRestBar));
+
+  // Al bloquear el móvil, cambiar de app o recargar, se guarda el número que
+  // se estaba escribiendo (al salir de la casilla).
+  const saveTyping = () => {
+    const box = document.activeElement;
+    if (box && box.classList.contains('num-input')) box.blur();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveTyping(); });
+  window.addEventListener('pagehide', saveTyping);
 
   // "Atrás" del móvil con una ventana abierta: solo se cierra la ventana. El
   // navegador ya ha retrocedido, así que se vuelve adelante sin redibujar.

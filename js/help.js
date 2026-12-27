@@ -13,6 +13,7 @@
         '¿Quieres elegir tú los músculos? Toca "Personalizado".',
         'Con la barra de abajo vas a Inicio, Rutinas y Progreso desde casi cualquier pantalla. "Entrenar" sigue el entreno de hoy o empieza otro. Dentro de un entreno la barra no sale, para dejarte más sitio.',
         'Para apuntar un entreno de otro día: "Ver todos" › "+ Nuevo entreno" y cambia la fecha.',
+        'Al acabar, toca "Terminar entreno" (abajo del todo): verás un resumen con tus series, los kilos movidos y tus récords.',
         'Todo se guarda solo, no hay botón Guardar. Puedes preparar el entreno en casa: lo que dejes vacío se quita solo al día siguiente.'
       ]
     },
