@@ -748,7 +748,7 @@
       ? found.blocks.map(b => cardioText(b, entry && entry.cardio)).join(' / ')
       : formatSets(found.sets, entry);
     if (!text) return null;
-    return { dateText: formatDate(found.date), setsText: text };
+    return { dateText: formatDate(found.date), shortDate: shortDate(found.date), setsText: text };
   }
 
   // Todo lo que necesita la pantalla de un entreno:

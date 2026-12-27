@@ -73,8 +73,8 @@
     {
       title: 'Nota y foto de la máquina',
       steps: [
-        'En cada tarjeta hay una casilla "Nota de la máquina": apunta cómo la ajustas ("Asiento en el 3", "Sillín en el 5"…).',
-        'Toca "📷 Foto" para hacer una foto de la máquina o elegirla de la galería.',
+        'Toca "Nota" en la tarjeta de un ejercicio (en cardio es una casilla) y apunta cómo ajustas la máquina: "Asiento en el 3", "Sillín en el 5"… Para verla entera, cambiarla o borrarla, tócala.',
+        'Toca "Foto" para hacer una foto de la máquina o elegirla de la galería.',
         'La nota y la foto salen en todos tus entrenos con ese ejercicio.',
         'Toca la foto para verla en grande, cambiarla o borrarla.'
       ]

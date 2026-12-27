@@ -723,6 +723,9 @@
       return partner ? { order: ex.superset.order, partnerId: partner.id, partnerName: partner.name } : null;
     }
 
+    // La ayuda de los números en gris sale solo en el primer ejercicio que los tiene.
+    const firstSuggested = sections.flatMap(s => s.exercises).find(ex => !ex.cardio && ex.sets.some(set => set.suggested));
+
     // Una sección por músculo: se abre y se cierra tocando su nombre.
     function muscleSection(section) {
       const key = sectionKey(section.muscle);
@@ -745,6 +748,7 @@
                 lastTime: lastTimes[ex.id],
                 info: details[ex.exerciseId],
                 openDetails: ex.exerciseId === options.openDetailsFor,
+                suggestHelpHere: ex === firstSuggested,
                 superset: supersetInfo(ex),
                 progression: (view.progression || {})[ex.id] || null,
                 actions,
@@ -1085,6 +1089,65 @@
     return input;
   }
 
+  // La nota en la tarjeta de pesas: si hay nota escrita, arriba, en una línea
+  // (la larga se corta con "…"); y el botón "Nota", abajo. Tocar cualquiera de
+  // los dos abre una ventana con la nota entera para cambiarla o borrarla.
+  function noteButtons(ex, info, actions, run) {
+    let saved = (info && info.note) || '';
+    const text = el('span', { class: 'note-line-text' });
+    const line = el('button', { class: 'note-line', type: 'button', onclick: edit }, pencilIcon(), text);
+    const button = el('button', {
+      class: 'btn btn-secondary', type: 'button', 'aria-label': 'Nota de la máquina de ' + ex.name, onclick: edit
+    }, pencilIcon(), el('span', { text: 'Nota' }));
+    function show() {
+      text.textContent = saved;
+      line.setAttribute('aria-label', 'Nota: ' + saved + '. Tocar para cambiarla');
+      line.hidden = !saved;
+    }
+    async function edit() {
+      const written = await askText({
+        title: 'Nota de la máquina', label: ex.name, placeholder: 'Asiento en el 3',
+        okLabel: 'Guardar', value: saved, multiline: true, deleteLabel: saved ? 'Borrar nota' : null
+      });
+      if (written === null || written === saved) return;
+      const result = await run(() => actions.onSaveNote(ex.exerciseId, written));
+      if (result !== undefined) saved = result || '';
+      show();
+    }
+    show();
+    return { line, button };
+  }
+
+  // "Última vez" de la tarjeta de pesas, en una línea: "Última vez · 24 dic ·
+  // 4 series: 10 × 22,5 kg". Si no cabe, se quita la fecha y sale al tocarla.
+  function lastTimeShort(lastTime) {
+    const keep = text => text.replace(/ (×|kg|lb)/g, '\u00a0$1').replace(/× /g, '×\u00a0');
+    const date = el('span', { class: 'last-line-date', text: lastTime.shortDate + ' · ' });
+    const full = el('span', { class: 'last-line-full', text: lastTime.dateText });
+    full.hidden = true;
+    const line = el('button', {
+      class: 'last-line', type: 'button',
+      'aria-label': 'Última vez, ' + lastTime.dateText + ': ' + lastTime.setsText,
+      onclick: () => { full.hidden = !full.hidden; }
+    },
+      el('span', { class: 'last-line-text' }, 'Última vez · ', date,
+        el('strong', { text: keep(lastTime.setsText) })),
+      full);
+    // Mide si cabe cada vez que cambia el ancho (también al abrir su sección).
+    let width = 0;
+    new ResizeObserver(() => {
+      if (!line.clientWidth || line.clientWidth === width) return;
+      width = line.clientWidth;
+      const text = line.firstChild;
+      date.hidden = false;
+      const fits = text.offsetHeight < 1.6 * parseFloat(getComputedStyle(text).lineHeight);
+      date.hidden = !fits;
+      line.disabled = fits;
+      if (fits) full.hidden = true;
+    }).observe(line);
+    return line;
+  }
+
   // "Última vez · fecha" + lo que se hizo; si nunca, una ayuda corta (help).
   // Texto pequeño y gris (no es una casilla).
   // Si no hay "Última vez", la ayuda corta; showHelp(false) la esconde (en
@@ -1126,8 +1189,10 @@
 
   // Pregunta que pide escribir un texto (con el estilo de ask).
   // Devuelve una promesa con lo escrito (sin espacios de más), o null si
-  // se cancela o se deja vacío.
-  function askText({ title, label, placeholder, okLabel }) {
+  // se cancela o se deja vacío. value: texto que ya había; deleteLabel: botón
+  // para borrarlo (devuelve ""; también al aceptar con la casilla vacía);
+  // multiline: casilla de varias líneas, para ver entero un texto largo.
+  function askText({ title, label, placeholder, okLabel, value, deleteLabel, multiline }) {
     return new Promise(resolve => {
       const previous = document.activeElement;
       const onKey = event => { if (event.key === 'Escape') close(null); };
@@ -1137,18 +1202,29 @@
         if (previous && previous.focus) previous.focus();
         resolve(value);
       }
-      const input = el('input', {
-        type: 'text', id: 'modal-text-input', maxlength: '60', autocomplete: 'off',
+      const input = el(multiline ? 'textarea' : 'input', {
+        id: 'modal-text-input', maxlength: '60', autocomplete: 'off',
         enterkeyhint: 'done', placeholder: placeholder || ''
       });
+      if (multiline) {
+        input.rows = 3;
+        // Intro guarda, como en una casilla de una línea.
+        input.addEventListener('keydown', event => {
+          if (event.key === 'Enter') { event.preventDefault(); form.requestSubmit(); }
+        });
+      } else input.type = 'text';
+      input.value = value || '';
       const form = el('form', {
         class: 'modal-form',
-        onsubmit: event => { event.preventDefault(); close(input.value.replace(/\s+/g, ' ').trim() || null); }
+        onsubmit: event => { event.preventDefault(); close(input.value.replace(/\s+/g, ' ').trim() || (deleteLabel ? '' : null)); }
       },
         el('label', { class: 'field', for: 'modal-text-input' }, el('span', { text: label }), input),
         el('div', { class: 'modal-actions' },
           el('button', { class: 'btn btn-block btn-primary', type: 'submit' }, okLabel || 'Aceptar'),
-          el('button', { class: 'btn btn-block btn-secondary', type: 'button', onclick: () => close(null) }, 'Cancelar'))
+          el('button', { class: 'btn btn-block btn-secondary', type: 'button', onclick: () => close(null) }, 'Cancelar'),
+          deleteLabel
+            ? el('button', { class: 'btn btn-block btn-danger', type: 'button', onclick: () => close('') }, deleteLabel)
+            : null)
       );
       const overlay = el('div', {
         class: 'modal-backdrop',
@@ -1208,6 +1284,18 @@
     box.innerHTML = STOPWATCH_SVG;   // texto fijo nuestro, nunca datos del usuario
     return box.content.firstChild;
   }
+
+  // Dibujos de una cámara y un lápiz (botones "Foto" y "Nota"), del color
+  // del texto que los rodea.
+  const LINE_SVG = '<svg class="line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  function lineIcon(shapes) {
+    const box = document.createElement('template');
+    box.innerHTML = LINE_SVG + shapes + '</svg>';   // texto fijo nuestro, nunca datos del usuario
+    return box.content.firstChild;
+  }
+  const cameraIcon = () => lineIcon('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>');
+  const pencilIcon = () => lineIcon('<path d="M4 20l1-4L16 5l3 3L8 19z"/>');
 
   // Dibujo de una cadena (dos eslabones) para las superseries, del color
   // del texto que lo rodea (como el cronómetro; sin emoji).
@@ -1447,14 +1535,16 @@
 
   // superset: { order, partnerId, partnerName } si está en una superserie.
   // progression: lo de routines.progressionFor para este ejercicio (o null).
-  function exerciseCard({ ex, lastTime, info, openDetails, superset, progression, actions, run, onDetailsChanged }) {
+  // suggestHelpHere: si esta tarjeta explica los números en gris (solo la primera).
+  function exerciseCard({ ex, lastTime, info, openDetails, suggestHelpHere, superset, progression, actions, run, onDetailsChanged }) {
     const details = detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged });
     // Cómo se apunta: repeticiones o segundos (por tiempo); el peso es
     // "lastre" (opcional) en los de peso corporal.
     const timed = Boolean(info && info.measure === 'time');
     const ballast = Boolean(info && info.equipment === 'bodyweight');
     const amountField = timed ? 'seconds' : 'reps';
-    const lastLine = lastTimeLine(lastTime, timed ? 'Apunta los segundos y pulsa ✓'
+    const note = noteButtons(ex, info, actions, run);
+    const helpLine = lastTime ? null : lastTimeLine(null, timed ? 'Apunta los segundos y pulsa ✓'
       : ballast ? 'Apunta tus repeticiones y pulsa ✓ (el lastre es opcional)'
       : 'Apunta tus series y pulsa ✓');
     // La ayuda corta se va en cuanto hay alguna serie marcada.
@@ -1463,8 +1553,8 @@
     const suggestHelp = el('div', { class: 'last-time suggest-help',
       text: 'Los números en gris son de la última vez. Toca ✓ al hacer cada serie.' });
     const syncHelp = () => {
-      lastLine.showHelp(!rows.some(r => r.classList.contains('is-done')));
-      suggestHelp.style.display = rows.some(r => r.classList.contains('is-suggested')) ? '' : 'none';
+      if (helpLine) helpLine.showHelp(!rows.some(r => r.classList.contains('is-done')));
+      suggestHelp.style.display = suggestHelpHere && rows.some(r => r.classList.contains('is-suggested')) ? '' : 'none';
     };
     const rows = ex.sets.map((set, index) => {
       const n = index + 1;
@@ -1521,18 +1611,15 @@
 
     // Arriba, a todo lo ancho (para que quepan en un móvil estrecho): el
     // nombre (abre "Ver ejercicio") y, debajo, músculo y equipo (✎ los cambia).
-    // ⏱ Descanso y Quitar van en la última fila de la tarjeta.
+    // Después, lo justo para empezar (última vez y nota, si la hay) y las
+    // series; la figura y los demás botones van al final.
     // Superserie: etiqueta arriba ("Superserie · 1.º con Remo", tocarla lleva
-    // al otro) y "Separar".
+    // al otro); "Separar" va abajo, en el sitio de "Unir".
     const supersetLabel = superset
       ? el('div', { class: 'superset-label' },
           el('button', {
             class: 'superset-go', type: 'button', onclick: () => scrollToExercise(superset.partnerId)
-          }, chainIcon(), el('span', { text: 'Superserie · ' + superset.order + '.º con ' + superset.partnerName })),
-          el('button', {
-            class: 'link-btn superset-split', type: 'button',
-            onclick: () => run(() => actions.onUnlink(ex.id))
-          }, 'Separar'))
+          }, chainIcon(), el('span', { text: 'Superserie · ' + superset.order + '.º con ' + superset.partnerName })))
       : null;
     // Objetivo de la rutina ("Objetivo: 3 × 8–12") y, si toca, la propuesta
     // de subir peso (o una línea: "Cuando hagas 12 en todas…").
@@ -1547,11 +1634,11 @@
             el('button', {
               class: 'btn btn-primary', type: 'button',
               onclick: () => run(() => actions.onProgression(ex.id, true, progression.toKg))
-            }, progression.upLabel),
+            }, progression.upLabel.replace(/ (kg|lb)/, '\u00a0$1')),
             el('button', {
               class: 'btn btn-secondary', type: 'button',
               onclick: () => run(() => actions.onProgression(ex.id, false, progression.fromKg))
-            }, progression.keepLabel)))
+            }, progression.keepLabel.replace(/ (kg|lb)/, '\u00a0$1'))))
       : el('p', { class: 'progress-note', text: progression.text });
     return el('section', { class: 'card exercise' + (superset ? ' in-superset' : ''), 'data-ex-id': ex.id },
       supersetLabel,
@@ -1560,18 +1647,10 @@
           class: 'title-link', type: 'button', 'aria-label': 'Ver ejercicio: ' + ex.name,
           onclick: () => run(() => actions.onOpenExercise(ex.name))
         }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
-      details.toggle,
-      targetLine,
+      el('div', { class: 'exercise-tags' }, details.toggle, targetLine),
       details.editor,
-      // Figura a la izquierda, "última vez" en el centro y foto de la máquina a la derecha.
-      el('div', { class: 'exercise-info' },
-        details.figure,
-        el('div', { class: 'exercise-info-main' },
-          lastLine
-        ),
-        photoSlot({ ex, actions, run })
-      ),
-      noteField(ex, info, actions, run),
+      lastTime ? lastTimeShort(lastTime) : helpLine,
+      note.line,
       progressBox,
       suggestHelp,
       ex.sets.length
@@ -1581,22 +1660,33 @@
             el('span', { text: ballast ? 'Lastre ' + U.get() : U.columnLabel() }), el('span'), el('span'))
         : null,
       rows,
-      el('button', {
-        class: 'btn btn-secondary btn-block', type: 'button',
-        onclick: () => run(() => actions.onAddSet(ex.id))
-      }, '+ Añadir serie'),
-      el('div', { class: 'exercise-foot' },
+      el('div', { class: 'exercise-main' },
+        el('button', {
+          class: 'btn btn-secondary add-set', type: 'button',
+          onclick: () => run(() => actions.onAddSet(ex.id))
+        }, '+ Añadir serie'),
         // Empieza el descanso sin marcar ninguna serie (abre el panel del tiempo).
         el('button', {
           class: 'btn btn-secondary rest-start', type: 'button', 'aria-label': 'Empezar descanso',
           onclick: () => actions.onStartRest(ex.exerciseId, ex.name)
-        }, stopwatchIcon(), el('span', { text: 'Descanso' })),
-        // Unir con otro ejercicio en una superserie (si aún no lo está).
-        superset ? null : el('button', {
-          class: 'btn btn-secondary superset-start', type: 'button', 'aria-label': 'Unir en superserie',
-          onclick: () => run(() => actions.onLink(ex.id, ex.name))
-        }, chainIcon(), el('span', { text: 'Unir' })),
-        removeButton(ex, actions, run))
+        }, stopwatchIcon(), el('span', { text: 'Descanso' }))),
+      // Lo que se usa menos: figura pequeña, foto, nota, unir y quitar.
+      el('div', { class: 'exercise-foot' },
+        details.figure,
+        el('div', { class: 'exercise-foot-buttons' },
+          photoSlot({ ex, actions, run, wide: true }),
+          note.button,
+          // Unir con otro ejercicio en una superserie, o separarlos si ya lo está.
+          superset
+            ? el('button', {
+                class: 'btn btn-secondary superset-split', type: 'button', 'aria-label': 'Separar la superserie',
+                onclick: () => run(() => actions.onUnlink(ex.id))
+              }, chainIcon(), el('span', { text: 'Separar' }))
+            : el('button', {
+                class: 'btn btn-secondary superset-start', type: 'button', 'aria-label': 'Unir en superserie',
+                onclick: () => run(() => actions.onLink(ex.id, ex.name))
+              }, chainIcon(), el('span', { text: 'Unir' })),
+          removeButton(ex, actions, run)))
     );
   }
 
@@ -1761,8 +1851,10 @@
 
   // Cuadradito de la foto en la tarjeta: la foto en pequeño (tocar = verla
   // en grande) o el botón "📷 Foto" para hacerla o elegirla de la galería.
-  function photoSlot({ ex, actions, run }) {
-    const slot = el('div', { class: 'photo-slot' });
+  // wide: a lo ancho, como un botón más de la tarjeta de pesas (la miniatura
+  // ocupa el sitio del botón "Foto").
+  function photoSlot({ ex, actions, run, wide }) {
+    const slot = el('div', { class: 'photo-slot' + (wide ? ' photo-slot-wide' : '') });
     const catalogId = ex.exerciseId;
 
     function show(url) {
@@ -1773,9 +1865,10 @@
         }, el('img', { src: url, alt: '' })));
       } else {
         slot.replaceChildren(el('button', {
-          class: 'photo-add', type: 'button', 'aria-label': 'Hacer o elegir una foto de ' + ex.name,
+          class: wide ? 'btn btn-secondary' : 'photo-add', type: 'button', 'aria-label': 'Hacer o elegir una foto de ' + ex.name,
           onclick: choosePhoto
-        }, el('span', { class: 'photo-add-icon', 'aria-hidden': 'true', text: '📷' }), 'Foto'));
+        }, wide ? cameraIcon() : el('span', { class: 'photo-add-icon', 'aria-hidden': 'true', text: '📷' }),
+          el('span', { text: 'Foto' })));
       }
     }
 
