@@ -120,6 +120,12 @@
     return createWorkout({ date: today, split, muscles: catalogInfo.splitMuscles(split) });
   }
 
+  // El entreno de hoy de esa división que ya tiene algo apuntado, o null.
+  async function startedToday(split) {
+    const today = todayISO();
+    return (await listWorkouts()).find(w => w.date === today && w.split === split && workoutHasData(w)) || null;
+  }
+
   // Días que van de una fecha (AAAA-MM-DD) a hoy.
   function daysAgo(iso) {
     const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -294,7 +300,9 @@
     if (total === 0) return null;
     const setsDone = sets.filter(s => s.done).length;
     const machinesDone = machines.filter(ex => ex.cardio.done).length;
-    const complete = setsDone + machinesDone === total;
+    // "¡Entreno completo!" solo si hay un objetivo de rutina: añadiendo las
+    // series una a una no se sabe si ya se ha terminado.
+    const complete = setsDone + machinesDone === total && exercises.some(ex => ex.target);
     const count = [
       sets.length ? setsDone + ' de ' + sets.length + (sets.length === 1 ? ' serie' : ' series') : '',
       machines.length ? machinesDone + ' de ' + machines.length + (machines.length === 1 ? ' máquina' : ' máquinas') : ''
@@ -419,6 +427,22 @@
     const clock = text.match(/^(\d+)(?::(\d{1,2})|[.,](\d{2}))$/);
     if (clock) return Number(clock[1]) * 60 + Math.min(59, Number(clock[2] || clock[3]));
     return parseNumber(text, { integer: true });
+  }
+
+  // Mira lo escrito en una casilla de una serie antes de guardarlo:
+  // { valid: false } si no es un número ("6O", "-5"); warning: pregunta para
+  // "¿Seguro?" si es mucho más de lo normal. Vacía vale (es 0).
+  const MAX_NORMAL_REPS = 100, MAX_NORMAL_KG = 500;
+  function checkSetInput(field, raw) {
+    const text = String(raw).trim();
+    const valid = text === '' || /^\d+([.,]\d*)?$/.test(text) || (field === 'seconds' && /^\d+:\d{1,2}$/.test(text));
+    let warning = null;
+    if (valid && field === 'reps' && parseNumber(text) > MAX_NORMAL_REPS) {
+      warning = 'Has puesto ' + text + ' repeticiones en una serie. Es más de lo normal. ¿Lo guardas así?';
+    } else if (valid && field === 'kg' && units.toKg(parseNumber(text)) > MAX_NORMAL_KG) {
+      warning = 'Has puesto ' + text + ' ' + units.get() + '. Es más de lo normal. ¿Lo guardas así?';
+    }
+    return { valid, warning };
   }
 
   // Una serie en texto, según cómo se mide el ejercicio (entry del catálogo):
@@ -1397,7 +1421,14 @@
 
   function removeSet(workoutId, exerciseId, index) {
     return changeWorkout(workoutId, w => {
-      findExercise(w, exerciseId).sets.splice(index, 1);
+      return findExercise(w, exerciseId).sets.splice(index, 1)[0];
+    });
+  }
+
+  // "Deshacer": vuelve a poner en su sitio la serie quitada.
+  function restoreSet(workoutId, exerciseId, index, set) {
+    return changeWorkout(workoutId, w => {
+      findExercise(w, exerciseId).sets.splice(index, 0, set);
     });
   }
 
@@ -1465,6 +1496,9 @@
     prepareCatalogEntry,
     startRoutineDay,
     setSuggestedWeight,
+    startedToday,
+    checkSetInput,
+    restoreSet,
     keepWeight,
     findLastTime,
     isBefore,

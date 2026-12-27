@@ -120,10 +120,20 @@
       },
       onRemoveExercise: async (exId) => { await workouts.removeExercise(id, exId); await redraw(); },
       onAddSet: async (exId) => { await workouts.addSet(id, exId); await redraw(); },
-      onRemoveSet: async (exId, index) => { await workouts.removeSet(id, exId, index); await redraw(); },
+      // Una serie con algo apuntado se puede recuperar unos segundos ("Deshacer").
+      onRemoveSet: async (exId, index) => {
+        const set = await workouts.removeSet(id, exId, index);
+        await redraw();
+        if (!set || set.suggested || !(set.done || set.reps > 0 || set.seconds > 0 || set.kg > 0)) return;
+        ui.showToast('Serie ' + (index + 1) + ' quitada', { action: { label: 'Deshacer', onClick: safely(async () => {
+          await workouts.restoreSet(id, exId, index, set);
+          await redraw();
+        }) } });
+      },
       // ✓ de una serie. Al marcarla, el descanso empieza al momento (sin
       // panel) con el último tiempo de ese ejercicio. Desmarcar no hace más.
       // En una superserie, el ✓ del 1.º no empieza el descanso: lleva al 2.º.
+      // El del 2.º descansa y vuelve al 1.º si le quedan series.
       onToggleSetDone: async (exId, index, catalogId) => {
         const done = await workouts.toggleSetDone(id, exId, index);
         if (done) {
@@ -136,6 +146,7 @@
           } else if (timer.getSettings().restAuto) {
             timer.start(await timer.secondsFor(catalogId));
           }
+          if (partner && ex.superset.order === 2 && partner.sets.some(s => !s.done)) ui.scrollToExercise(partner.id);
           celebrateRecord(await workouts.checkRecord(id, exId, index));
         }
         return done;
@@ -286,7 +297,7 @@
       label: s.label,
       value: async () => {
         if (s.code === 'custom') goTo('/nuevo/personalizado');
-        else goTo(workoutPath((await workouts.startToday(s.code)).id));
+        else await startSplit(s.code);
       }
     }));
     const chooseSplit = () => ui.ask({ title: '¿Qué entrenas hoy?', buttons: [...splits, cancel] });
@@ -371,16 +382,28 @@
       onOtherDay: safely(pickOtherDay),
       onBackup: exportBackup,
       onWeek: (offset) => workouts.weekStats(offset),
-      onStartSplit: async (code) => {
-        try {
-          const workout = await workouts.startToday(code);
-          goTo(workoutPath(workout.id));
-        } catch (err) {
-          ui.showError(err.message);
-        }
-      },
+      onStartSplit: code => safely(() => startSplit(code))(),
       onCustom: () => goTo('/nuevo/personalizado')
     });
+  }
+
+  // Abre el entreno de hoy de esa división. Si ya hay uno con algo apuntado,
+  // pregunta si se sigue con él o se empieza otro.
+  async function startSplit(code) {
+    const started = await workouts.startedToday(code);
+    if (started) {
+      const choice = await ui.ask({
+        title: 'Hoy ya has empezado ' + workouts.workoutTitle(started),
+        buttons: [
+          { label: 'Seguir con el de hoy', value: 'continue', kind: 'primary', focus: true },
+          { label: 'Empezar otro', value: 'new' },
+          { label: 'Cancelar', value: null }
+        ]
+      });
+      if (!choice) return;
+      if (choice === 'continue') { goTo(workoutPath(started.id)); return; }
+    }
+    goTo(workoutPath((await workouts.startToday(code)).id));
   }
 
   async function showList() {

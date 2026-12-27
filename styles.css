@@ -460,6 +460,14 @@ main {
   opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
 }
 .toast-on { opacity: 1; transform: translate(-50%, 0); }
+/* Aviso con botón ("Serie 2 quitada  Deshacer") */
+.toast-with-action { display: flex; align-items: center; gap: 10px; width: max-content; padding: 6px 8px 6px 18px; }
+.toast-with-action.toast-on { pointer-events: auto; }
+.toast-action {
+  min-height: 44px; padding: 0 12px;
+  background: none; border: none; border-radius: 10px;
+  color: var(--accent); font: inherit; font-weight: 700; cursor: pointer;
+}
 
 /* Músculo y equipo */
 /* Músculo y equipo del ejercicio ("Pecho (superior) · Barra  ✎"), debajo

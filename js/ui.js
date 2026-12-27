@@ -1284,8 +1284,9 @@
 
   // Aviso corto abajo de la pantalla, que desaparece solo.
   // { celebrate: true }: aviso de récord (borde amarillo y dura un poco más).
+  // { action: { label, onClick } }: con un botón ("Deshacer"); dura 6 segundos.
   let toastTimer = null, toastShownAt = 0;
-  function showToast(text, { celebrate = false } = {}) {
+  function showToast(text, { celebrate = false, action = null } = {}) {
     toastShownAt = Date.now();
     let toast = document.getElementById('toast');
     if (!toast) {
@@ -1293,10 +1294,17 @@
       document.body.append(toast);
     }
     toast.textContent = text;
+    if (action) {
+      toast.append(el('button', { class: 'toast-action', type: 'button', onclick: () => {
+        toast.classList.remove('toast-on');
+        action.onClick();
+      } }, action.label));
+    }
+    toast.classList.toggle('toast-with-action', Boolean(action));
     toast.classList.toggle('toast-record', celebrate);
     toast.classList.add('toast-on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('toast-on'), celebrate ? 4500 : 3500);
+    toastTimer = setTimeout(() => toast.classList.remove('toast-on'), action ? 6000 : celebrate ? 4500 : 3500);
   }
 
   // Quita el aviso corto al cambiar de pantalla. No quita uno que acaba de
@@ -1623,7 +1631,8 @@
     // Series sugeridas (de la última vez): números en gris y una ayuda corta
     // mientras quede alguna sin tocar.
     const suggestHelp = el('div', { class: 'last-time suggest-help',
-      text: 'Los números en gris son de la última vez. Toca ✓ al hacer cada serie.' });
+      text: progression && progression.raised ? 'En gris, lo que te toca hoy. Toca ✓ al hacer cada serie.'
+        : 'Los números en gris son de la última vez. Toca ✓ al hacer cada serie.' });
     const syncHelp = () => {
       if (helpLine) helpLine.showHelp(!rows.some(r => r.classList.contains('is-done')));
       suggestHelp.style.display = suggestHelpHere && rows.some(r => r.classList.contains('is-suggested')) ? '' : 'none';
@@ -1663,17 +1672,38 @@
         (ballast ? 'Lastre de la serie ' : 'Peso de la serie ') + n + ' en ' + U.get(), U.display);
 
       // Al terminar de escribir, se guarda y se muestra el número "limpio".
+      // Si no es un número, se deja el de antes; si es imposible (más de 500 kg
+      // o de 100 repeticiones), pregunta "¿Seguro?".
+      let pending = Promise.resolve();   // lo que se está guardando (✓ lo espera)
       [[repsInput, amountField], [kgInput, 'kg']].forEach(([input, field]) => {
-        input.addEventListener('change', async () => {
+        input.savedText = input.value;
+        const save = async () => {
           const written = input.value;
+          const check = W.checkSetInput(field, written);
+          if (!check.valid) {
+            input.value = input.savedText;
+            showToast('«' + written.trim() + '» no es un número' + (input.savedText ? ': se queda ' + input.savedText : ''));
+            return;
+          }
+          if (check.warning && !(await ask({
+            title: '¿Seguro?', message: check.warning,
+            buttons: [{ label: 'Sí, guardar', value: true, kind: 'primary' }, { label: 'Corregir', value: false, focus: true }]
+          }))) {
+            input.value = input.savedText;
+            input.focus();
+            input.select();
+            return;
+          }
           const saved = await run(() => actions.onUpdateSet(ex.id, index, field, written));
           if (saved !== undefined) {
+            input.savedText = field === 'kg' ? U.display(saved) : W.displayNumber(saved);
             // Si mientras se guardaba ha cambiado otra vez (+ + +), no se pisa.
-            if (input.value === written) input.value = field === 'kg' ? U.display(saved) : W.displayNumber(saved);
+            if (input.value === written) input.value = input.savedText;
             row.classList.remove('is-suggested');
             syncHelp();
           }
-        });
+        };
+        input.addEventListener('change', () => { pending = save(); });
       });
 
       // ✓ = serie hecha (la fila se pone verde). Al marcarla puede empezar
@@ -1683,6 +1713,7 @@
         class: 'icon-btn set-done-btn', type: 'button',
         'aria-label': 'Serie ' + (index + 1) + ' hecha', 'aria-pressed': String(!!set.done),
         onclick: async () => {
+          await pending;
           // Sin repeticiones (o segundos) apuntadas no se da por hecha: pregunta cuántas.
           if (!set.done && !(parseFloat(repsInput.value.replace(',', '.')) > 0) && !(await askAmount())) return;
           const done = await run(() => actions.onToggleSetDone(ex.id, index, ex.exerciseId));
@@ -1709,10 +1740,10 @@
         if (!answer) return false;
         const amount = await run(() => actions.onUpdateSet(ex.id, index, amountField, String(answer.amount)));
         if (amount === undefined) return false;
-        repsInput.value = W.displayNumber(amount);
+        repsInput.value = repsInput.savedText = W.displayNumber(amount);
         if (answer.kg) {
           const kg = await run(() => actions.onUpdateSet(ex.id, index, 'kg', String(answer.kg).replace('.', ',')));
-          if (kg !== undefined) kgInput.value = U.display(kg);
+          if (kg !== undefined) kgInput.value = kgInput.savedText = U.display(kg);
         }
         return true;
       }

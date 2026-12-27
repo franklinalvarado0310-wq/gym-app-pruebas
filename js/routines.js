@@ -415,7 +415,7 @@
       const toKg = U.toKg(shown + raise);
       const todayKgs = ex.sets.filter(s => s.kg > 0).map(s => s.kg);
       if (todayKgs.some(v => v >= toKg - 1e-6)) {
-        result[ex.id] = { kind: 'note', text: 'Hoy pruebas con ' + U.format(toKg) + '. Si te cuesta, vuelve a ' + U.format(kg) + ' sin problema.' };
+        result[ex.id] = { kind: 'note', raised: true, text: 'Hoy pruebas con ' + U.format(toKg) + '. Si te cuesta, vuelve a ' + U.format(kg) + ' sin problema.' };
         return;
       }
       if (ex.progressionKept) return;

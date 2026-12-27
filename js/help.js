@@ -9,7 +9,7 @@
     {
       title: 'Empezar un entreno',
       steps: [
-        'En la portada, toca lo que vas a entrenar hoy: Empuje, Piernas, Cardio… Se abre el entreno de hoy con sus músculos.',
+        'En la portada, toca lo que vas a entrenar hoy: Empuje, Piernas, Cardio… Se abre el entreno de hoy con sus músculos. Si ya lo habías empezado, puedes seguir con él.',
         '¿Quieres elegir tú los músculos? Toca "Personalizado".',
         'Con la barra de abajo vas a Inicio, Rutinas y Progreso desde casi cualquier pantalla. "Entrenar" sigue el entreno de hoy o empieza otro. Dentro de un entreno la barra no sale, para dejarte más sitio.',
         'Para apuntar un entreno de otro día: "Ver todos" › "+ Nuevo entreno" y cambia la fecha.',
@@ -23,7 +23,7 @@
         'Al tocar una casilla salen debajo los botones − y +, para cambiar el número sin escribirlo. Cuánto cambia el peso se elige en Ajustes › Rutinas y progresión.',
         'Al terminar la serie, toca ✓: la fila se pone verde y empieza el descanso. Si no has puesto las repeticiones, te pregunta cuántas has hecho.',
         'Arriba del entreno de hoy, la barra se llena con cada ✓ y te dice cuántas series llevas ("5 de 12 series"). Las máquinas de cardio cuentan al tocar ✓ Hecho.',
-        '"+ Añadir serie" copia la serie anterior. La ✕ de la fila la borra.',
+        '"+ Añadir serie" copia la serie anterior. La ✕ de la fila la borra; si te equivocas, toca "Deshacer".',
         'En los ejercicios por tiempo, como la Plancha, se apuntan segundos (Seg) en vez de repeticiones: 90 es minuto y medio. Para cambiar cómo se apunta un ejercicio, toca la línea de su músculo (✎) › "Se apunta en".',
         'En los ejercicios con tu peso corporal (Dominadas, Flexiones, Fondos…), la columna del peso es "Lastre": déjala vacía o apunta el peso que añades (cinturón, chaleco…).',
         'En los ejercicios por lado (Zancadas, Remo a una mano…) la columna dice "Reps/lado": apunta las repeticiones de UN lado (si haces 10 con cada pierna, escribe 10).',
@@ -49,7 +49,7 @@
         'En la barra de abajo, −15 y +15 cambian el tiempo y "Saltar" quita el descanso.',
         'Al terminar suenan tres pitidos. Si no quieres que empiece solo: Ajustes › Descanso › "Empezar al marcar una serie" en No.',
         'Deja la pantalla encendida durante el descanso: con el móvil bloqueado puede que no suene.',
-        'Superserie: dos ejercicios seguidos, sin descansar entre ellos. Toca "Unir" (el dibujo de la cadena) en el primero y elige el segundo. Al tocar ✓ en el 1.º no hay descanso y la app te lleva al 2.º; al tocar ✓ en el 2.º, descansas. "Separar" los deja sueltos otra vez.'
+        'Superserie: dos ejercicios seguidos, sin descansar entre ellos. Toca "Unir" (el dibujo de la cadena) en el primero y elige el segundo. Al tocar ✓ en el 1.º no hay descanso y la app te lleva al 2.º; al tocar ✓ en el 2.º, descansas y vuelves al 1.º. "Separar" los deja sueltos otra vez.'
       ]
     },
     {
