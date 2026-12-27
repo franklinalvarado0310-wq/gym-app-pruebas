@@ -20,6 +20,7 @@
       steps: [
         'Cada fila es una serie: escribe las repeticiones (Reps) y el peso (kg o lb).',
         'Al terminar la serie, toca ✓: la fila se pone verde y empieza el descanso.',
+        'Arriba del entreno de hoy, la barra se llena con cada ✓ y te dice cuántas series llevas ("5 de 12 series"). Las máquinas de cardio cuentan al tocar ✓ Hecho.',
         '"+ Añadir serie" copia la serie anterior. La ✕ de la fila la borra.',
         'En los ejercicios por tiempo, como la Plancha, se apuntan segundos (Seg) en vez de repeticiones: 90 es minuto y medio. Para cambiar cómo se apunta un ejercicio, toca la línea de su músculo (✎) › "Se apunta en".',
         'En los ejercicios con tu peso corporal (Dominadas, Flexiones, Fondos…), la columna del peso es "Lastre": déjala vacía o apunta el peso que añades (cinturón, chaleco…).',

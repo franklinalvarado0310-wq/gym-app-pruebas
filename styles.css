@@ -253,7 +253,8 @@ main {
 .card-link:active { background: var(--surface-2); }
 
 /* ===== Detalle de un entreno ===== */
-.detail-header { margin-bottom: 20px; }
+.detail-header { margin-bottom: 0; }
+.detail-overview { margin-bottom: 20px; }
 .detail-header .screen-title { margin: 8px 0 2px; }
 .back-link {
   display: inline-flex;
@@ -644,8 +645,22 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .part-color-2.is-on { fill: var(--part-2-on); }
 .part-color-3.is-on { fill: var(--part-3-on); }
 /* Figura resumen arriba de un entreno */
+/* Avance del entreno: pegado debajo de la barra del título al bajar */
+.workout-progress {
+  position: sticky; top: var(--topbar-height, 69px); z-index: 9;
+  display: grid; gap: 7px; margin: 0 -20px; padding: 8px 20px 10px; background: var(--bg);
+}
+.workout-progress.is-stuck { box-shadow: 0 1px 0 var(--surface-2); }
+.workout-progress-text { margin: 0; font-size: 1.02rem; font-weight: 600; }
+.workout-progress.is-complete .workout-progress-text { color: var(--accent); }
+.workout-progress-track {
+  height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-dim) 45%, transparent);
+}
+.workout-progress-fill { height: 100%; border-radius: 5px; background: var(--accent); transition: width 0.25s; }
+@media (prefers-reduced-motion: reduce) { .workout-progress-fill { transition: none; } }
 .workout-summary {
-  margin-top: 14px;
+  margin-top: 6px;
   padding: 12px 0 10px;
   background: var(--surface);
   border-radius: var(--radius);

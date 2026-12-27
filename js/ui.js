@@ -11,6 +11,10 @@
   const U = window.GymApp.units;
   const { nameKey, countText } = window.GymApp.utils;
 
+  // Alto de la barra del título, para lo que se queda pegado justo debajo.
+  const topbar = document.querySelector('.topbar');
+  new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-height', topbar.offsetHeight + 'px')).observe(topbar);
+
   // Pequeña ayuda para crear elementos de la página.
   // Usa textContent, así un nombre raro nunca se interpreta como código.
   function el(tag, props, ...children) {
@@ -670,6 +674,30 @@
     }
     refreshSummary();
 
+    // Avance ("5 de 12 series" y una barra que se llena), solo en el entreno
+    // de hoy. Se queda pegado debajo del título al bajar por la pantalla.
+    const progressText = el('p', { class: 'workout-progress-text' });
+    const progressFill = el('div', { class: 'workout-progress-fill' });
+    const progressTrack = el('div', { class: 'workout-progress-track', role: 'progressbar', 'aria-label': 'Avance del entreno', 'aria-valuemin': '0', 'aria-valuemax': '100' }, progressFill);
+    const progressBar = el('div', { class: 'workout-progress' }, progressText, progressTrack);
+    function refreshProgress() {
+      const progress = workout.date === W.todayISO()
+        ? W.workoutProgress(sections.flatMap(s => s.exercises)) : null;
+      progressBar.hidden = !progress;
+      if (!progress) return;
+      progressText.textContent = progress.text;
+      progressBar.classList.toggle('is-complete', progress.complete);
+      progressFill.style.width = progress.part * 100 + '%';
+      progressTrack.setAttribute('aria-valuenow', String(Math.round(progress.part * 100)));
+      progressTrack.setAttribute('aria-valuetext', progress.text);
+    }
+    refreshProgress();
+    // Línea debajo solo mientras está pegado.
+    const stickAt = topbar.offsetHeight + 1;
+    new IntersectionObserver(([entry]) => progressBar.classList.toggle('is-stuck',
+      entry.intersectionRatio < 1 && entry.boundingClientRect.top < stickAt),
+    { rootMargin: -stickAt + 'px 0px 0px 0px', threshold: [1] }).observe(progressBar);
+
     const header = el('div', { class: 'detail-header' },
       el('div', { class: 'detail-nav' },
         // Vuelve a la pantalla anterior (sin pasar por el formulario de crearlo).
@@ -718,7 +746,10 @@
       ),
       el('h2', { class: 'screen-title', text: W.workoutTitle(workout) }),
       el('div', { class: 'card-sub', text: W.formatDate(workout.date) }),
-      workout.notes ? el('p', { class: 'notes', text: workout.notes }) : null,
+      workout.notes ? el('p', { class: 'notes', text: workout.notes }) : null
+    );
+    // Aparte de la cabecera, para que el avance pueda quedarse pegado arriba.
+    const overview = el('div', { class: 'detail-overview' },
       summary,
       // "Repetir" solo en entrenos de días anteriores (no en el de hoy, que
       // se está haciendo, ni en uno con fecha futura).
@@ -760,7 +791,7 @@
         ),
         el('div', { class: 'muscle-body' },
           section.exercises.map(ex => ex.cardio
-            ? cardioCard({ ex, lastTime: lastTimes[ex.id], info: details[ex.exerciseId], actions, run })
+            ? cardioCard({ ex, lastTime: lastTimes[ex.id], info: details[ex.exerciseId], actions, run, onDoneChanged: refreshProgress })
             : exerciseCard({
                 ex,
                 lastTime: lastTimes[ex.id],
@@ -771,7 +802,8 @@
                 progression: (view.progression || {})[ex.id] || null,
                 actions,
                 run,
-                onDetailsChanged
+                onDetailsChanged,
+                onDoneChanged: refreshProgress
               })),
           addBox(section.muscle, section.label)
         )
@@ -956,7 +988,7 @@
       ? null
       : el('button', { class: 'link-btn', type: 'button', onclick: addCardio }, '+ Añadir cardio');
 
-    screen('workout:' + workout.id, header, errorBox, sectionList,
+    screen('workout:' + workout.id, header, progressBar, overview, errorBox, sectionList,
       el('div', { class: 'workout-links' }, editMuscles, addCardioLink));
   }
 
@@ -1338,7 +1370,9 @@
     // Un instante después, para que la tarjeta de la que venimos ya haya
     // cambiado (p. ej. al esconder su ayuda corta tras el ✓).
     setTimeout(() => {
-      const top = card.getBoundingClientRect().top + window.scrollY - 76;
+      // Debajo del título y del avance, que tapan la parte de arriba.
+      const covered = [...document.querySelectorAll('.topbar, .workout-progress')].reduce((sum, n) => sum + n.offsetHeight, 0);
+      const top = card.getBoundingClientRect().top + window.scrollY - covered - 8;
       window.scrollTo(0, Math.max(0, top));
     }, 60);
     card.classList.remove('flash');
@@ -1554,7 +1588,7 @@
   // superset: { order, partnerId, partnerName } si está en una superserie.
   // progression: lo de routines.progressionFor para este ejercicio (o null).
   // suggestHelpHere: si esta tarjeta explica los números en gris (solo la primera).
-  function exerciseCard({ ex, lastTime, info, openDetails, suggestHelpHere, superset, progression, actions, run, onDetailsChanged }) {
+  function exerciseCard({ ex, lastTime, info, openDetails, suggestHelpHere, superset, progression, actions, run, onDetailsChanged, onDoneChanged }) {
     const details = detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged });
     // Cómo se apunta: repeticiones o segundos (por tiempo); el peso es
     // "lastre" (opcional) en los de peso corporal.
@@ -1606,6 +1640,8 @@
         onclick: async () => {
           const done = await run(() => actions.onToggleSetDone(ex.id, index, ex.exerciseId));
           if (done === undefined) return;
+          set.done = done;
+          onDoneChanged();
           row.classList.toggle('is-done', done);
           row.classList.remove('is-suggested');
           doneBtn.setAttribute('aria-pressed', String(done));
@@ -1714,7 +1750,7 @@
   // Cada casilla se guarda al terminar de escribir. Si el número es
   // imposible (p. ej. más de 300 min), pregunta "¿Seguro?" antes.
   // Sin cronómetro de descanso ni figura del cuerpo.
-  function cardioCard({ ex, lastTime, info, actions, run }) {
+  function cardioCard({ ex, lastTime, info, actions, run, onDoneChanged }) {
     const machine = (info && info.cardio) || C.OTHER_MACHINE;
     const saved = { ...ex.cardio, time: (ex.cardio && ex.cardio.seconds) || 0 };
 
@@ -1818,6 +1854,8 @@
       }
     }, '✓ Hecho');
     function setDone(done) {
+      ex.cardio.done = done;
+      onDoneChanged();
       card.classList.toggle('is-done', done);
       doneBtn.setAttribute('aria-pressed', String(done));
       lastLine.showHelp(!done);

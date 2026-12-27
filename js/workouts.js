@@ -284,6 +284,27 @@
     return ex.sets.some(s => !s.suggested && (setHasWork(s) || s.kg > 0));
   }
 
+  // Avance de un entreno: series con ✓ y máquinas con ✓ Hecho, del total que
+  // hay (también las sugeridas en gris). Devuelve { part (0 a 1), complete,
+  // text: "5 de 12 series · 1 de 2 máquinas" } o null si no hay nada que contar.
+  function workoutProgress(exercises) {
+    const sets = exercises.filter(ex => !ex.cardio).flatMap(ex => ex.sets);
+    const machines = exercises.filter(ex => ex.cardio);
+    const total = sets.length + machines.length;
+    if (total === 0) return null;
+    const setsDone = sets.filter(s => s.done).length;
+    const machinesDone = machines.filter(ex => ex.cardio.done).length;
+    const complete = setsDone + machinesDone === total;
+    const count = [
+      sets.length ? setsDone + ' de ' + sets.length + (sets.length === 1 ? ' serie' : ' series') : '',
+      machines.length ? machinesDone + ' de ' + machines.length + (machines.length === 1 ? ' máquina' : ' máquinas') : ''
+    ].filter(Boolean);
+    // Completo y con pesas y cardio: sin las cuentas, que no caben en una línea.
+    const text = !complete ? count.join(' · ')
+      : '✓ ¡Entreno completo!' + (count.length === 1 ? ' ' + count[0] : '');
+    return { part: (setsDone + machinesDone) / total, complete, text };
+  }
+
   // ¿Tiene algo apuntado el entreno?
   function workoutHasData(workout) {
     return workout.exercises.some(exerciseHasData);
@@ -1439,6 +1460,7 @@
     addSet,
     removeSet,
     toggleSetDone,
+    workoutProgress,
     checkRecord,
     toggleCardioDone,
     checkCardioRecord,
