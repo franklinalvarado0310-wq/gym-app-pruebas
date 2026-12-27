@@ -209,17 +209,13 @@ main {
 }
 .chip-on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 
-/* Botón secundario de borde discontinuo ("+ Añadir otro músculo") */
+/* Botón pequeño: gris liso, con el texto en el verde de la app */
 .link-btn {
-  justify-self: start;
-  min-height: 44px;
-  padding: 6px 14px;
-  background: transparent;
-  color: var(--accent);
-  border: 1px dashed var(--accent);
-  border-radius: 999px;
-  font: inherit;
-  font-size: 1rem;
+  display: inline-flex; align-items: center; justify-self: start;
+  min-height: 44px; padding: 6px 14px;
+  background: var(--surface-2); color: var(--accent);
+  border: 0; border-radius: 12px;
+  font: inherit; font-weight: 600; text-decoration: none;
   cursor: pointer;
 }
 
@@ -315,6 +311,17 @@ main {
 .set-head span { text-align: center; }
 .set-num { text-align: center; color: var(--text-dim); font-weight: 600; }
 
+/* − y + de la casilla que se está tocando, debajo de su serie */
+.set-stepper { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.step-btn {
+  min-height: 48px; padding: 0 6px;
+  background: var(--surface-2); color: var(--accent);
+  border: 0; border-radius: 12px;
+  font: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer;
+  touch-action: manipulation; /* tocar rápido dos veces no agranda la página */
+}
+.step-btn:active { background: var(--accent); color: var(--accent-text); }
+.step-name { color: var(--text-dim); font-size: 0.9rem; text-align: center; }
 .num-input {
   width: 100%;
   min-height: 52px;
@@ -384,7 +391,7 @@ main {
 .modal-text { margin: 0 0 20px; color: var(--text-dim); white-space: pre-line; }
 .modal-actions { display: grid; gap: 10px; }
 /* Enlaces del final del entreno: "+ Añadir otro músculo" y "+ Añadir cardio" */
-.workout-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.workout-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 /* Panel "Añadir cardio": la lista de máquinas se desplaza si no cabe */
 .machine-pick { display: grid; gap: 12px; max-height: calc(100vh - 40px); grid-template-rows: auto 1fr auto; }
 .machine-pick .modal-title { margin: 0; }
@@ -404,7 +411,8 @@ main {
 .muscle-head::-webkit-details-marker { display: none; }
 /* Flecha que gira al abrir */
 .muscle-head::before {
-  content: '›'; flex: none; width: 1em; font-size: 1.4rem; line-height: 1;
+  content: '›'; flex: none; box-sizing: border-box; display: grid; place-items: center;
+  width: 20px; height: 24px; padding-bottom: 3px; font-size: 1.4rem; line-height: 1;
   color: var(--accent); transition: transform 0.15s;
 }
 .muscle-section[open] > .muscle-head::before { transform: rotate(90deg); }
@@ -412,10 +420,9 @@ main {
 .muscle-count { color: var(--text-dim); font-size: 0.9rem; }
 .muscle-body { display: grid; gap: 12px; padding: 0 10px 14px; }
 .muscle-body .add-exercise { margin-top: 4px; }
-.muscle-sections + .link-btn { margin-top: 16px; display: inline-flex; align-items: center; text-decoration: none; }
 
 /* "Recomendados (N)": lista plegable dentro de cada músculo */
-.rec-section { border-top: 1px dashed var(--surface-2); padding-top: 4px; }
+.rec-section { margin-top: 12px; border-top: 1px solid var(--surface-2); padding-top: 4px; }
 .rec-head {
   display: flex; align-items: center; gap: 10px;
   min-height: 48px; padding: 4px 6px;
@@ -461,9 +468,8 @@ main {
   cursor: pointer;
 }
 .tags-btn.tags-empty {
-  background: transparent;
   color: var(--accent);
-  border: 1px dashed var(--accent);
+  font-weight: 600;
 }
 .details-editor {
   display: grid;
@@ -490,8 +496,6 @@ main {
 .select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Figura + músculo/equipo + "última vez" (en cada ejercicio) */
-.exercise-info { display: flex; align-items: center; gap: 14px; }
-.exercise-info-main { flex: 1; min-width: 0; display: grid; gap: 10px; }
 
 /* "Última vez" dentro de cada ejercicio */
 /* "Última vez" y la ayuda de la primera vez: texto pequeño gris, sin fondo
@@ -504,21 +508,6 @@ main {
   line-height: 1.35;
 }
 .last-time-label { color: var(--text-dim); font-size: 0.8rem; }
-
-/* "Nota de la máquina": casilla pequeña (esta sí es para escribir) */
-.note-input {
-  width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--surface-2);
-  border-radius: 10px;
-  font: inherit;
-  font-size: 0.95rem;
-}
-.note-input::placeholder { color: var(--text-dim); opacity: 0.7; }
-.note-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Sugerencias de ejercicios */
 .suggestions { display: grid; gap: 8px; margin-top: 10px; }
@@ -617,7 +606,7 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .exercise-muscles .legend-dot.legend-on { background: var(--muscle-main); }
 .exercise-muscles .legend-dot.legend-planned { background: var(--muscle-second); }
 .body-side { display: grid; justify-items: center; gap: 4px; }
-.body-caption { color: var(--text-dim); font-size: 0.75rem; line-height: 1; }
+.body-caption { color: var(--text-dim); font-size: 0.85rem; line-height: 1; }
 .body-svg .body-base, .part-svg .body-base { stroke: var(--bg); stroke-width: 0.12; }
 .body-svg .body-zone, .part-svg .body-zone { stroke-width: 0.12; }
 .body-seam { stroke: var(--bg); stroke-width: 0.16; }   /* corte hecho a mano en un trozo */
@@ -706,7 +695,8 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .legend-dot.legend-on { background: var(--figure-on); }
 
 /* ===== Portada: botones de división (ui.js, showHome) ===== */
-.home-title { margin: 4px 0 12px; }
+.home-title { margin: 20px 0 12px; }
+main > .home-title:first-child { margin-top: 0; }
 .split-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 /* Figura a la izquierda; a su lado, el nombre y cuándo se entrenó, centrados en alto */
 .split-tile {
@@ -727,12 +717,6 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 /* Cardio (corazón) y Personalizado (lápiz): el dibujo encima del nombre */
 .split-tile-icon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
 .split-icon { display: block; height: 36px; width: 36px; color: var(--accent); }
-/* "Ver todos" */
-.list-header a.link-btn {
-  display: inline-flex; align-items: center; text-decoration: none;
-  background: var(--surface-2); border: 0; border-radius: 12px; font-weight: 600;
-}
-
 /* ===== Portada: "Tu semana" (ui.js, weekCard) ===== */
 .week-card {
   padding: 10px 12px 12px;
@@ -806,9 +790,8 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .week-stat-label { color: var(--text-dim); font-size: 0.8rem; line-height: 1.2; }
 
 /* ===== Foto de la máquina (en cada ejercicio) ===== */
-.photo-slot { flex: none; width: 72px; height: 72px; }
-.photo-slot-wide { width: 100%; height: 48px; }
-.photo-thumb, .photo-add, .photo-busy {
+.photo-slot { width: 100%; height: 48px; }
+.photo-thumb, .photo-busy {
   width: 100%; height: 100%;
   border-radius: 10px;
 }
@@ -817,15 +800,6 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
   background: var(--bg); cursor: pointer;
 }
 .photo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.photo-add {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  padding: 0;
-  background: transparent; color: var(--text-dim);
-  border: 2px dashed var(--surface-2);
-  font: inherit; font-size: 0.85rem; font-weight: 600;
-  cursor: pointer;
-}
-.photo-add-icon { font-size: 1.4rem; line-height: 1; }
 .photo-busy {
   display: grid; place-items: center;
   background: var(--bg); color: var(--text-dim); font-size: 0.75rem;
@@ -939,10 +913,10 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 /* "Tu progreso": gráfica y récords */
 .progress-chart-box { background: var(--surface); border-radius: var(--radius); padding: 12px 10px 8px; }
 .progress-chart-box + .progress-chart-box { margin-top: 12px; }
-.chart-title { margin: 0 4px 4px; font-size: 0.85rem; color: var(--text-dim); }
+.chart-title { margin: 0 4px 4px; font-size: 0.95rem; color: var(--text-dim); }
 .progress-chart { display: block; width: 100%; height: auto; overflow: visible; }
 .chart-grid { stroke: var(--surface-2); stroke-width: 1; }
-.chart-text { fill: var(--text-dim); font-size: 11px; font-family: inherit; }
+.chart-text { fill: var(--text-dim); font-size: 14px; font-family: inherit; }
 .chart-best { fill: var(--text); font-weight: 700; }
 .chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
@@ -998,10 +972,43 @@ body.no-scroll { overflow: hidden; }
 .welcome-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .inline-icon { width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--text); }
 
+/* ===== Barra de abajo: Inicio, Rutinas, Entrenar, Progreso ===== */
+/* --nav-space y --rest-space: lo que ocupan ahora mismo las barras de abajo */
+body { --nav-space: 0px; --rest-space: 0px; }
+body.has-nav { --nav-space: 62px; }
+body.has-rest-bar { --rest-space: var(--rest-bar-h); }
+.nav-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; /* por encima de la del descanso, que se esconde detrás */
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface); border-top: 1px solid var(--surface-2);
+}
+.nav-inner { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 640px; height: 61px; margin: 0 auto; }
+.nav-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 0; background: none; border: 0; color: var(--text-dim);
+  font: inherit; font-size: 0.82rem; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.nav-item svg { width: 24px; height: 24px; }
+.nav-item[aria-current] { color: var(--accent); }
+.nav-item:active { background: var(--surface-2); }
+
+/* ===== Pantalla "Progreso" ===== */
+.progress-title { margin: 24px 0 10px; }
+.progress-rows { display: grid; gap: 10px; }
+.progress-rows .weight-row { margin: 0; }
+.progress-row-text { display: grid; min-width: 0; }
+.progress-row-text .card-sub { font-weight: 400; margin-top: 2px; }
+.progress-row .weight-row-text { overflow-wrap: anywhere; }
+.progress-search {
+  width: 100%; min-height: var(--tap); margin-bottom: 10px; padding: 12px 14px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--surface-2); border-radius: var(--radius); font: inherit;
+}
+
 /* ===== Barra de descanso (abajo, en todas las pantallas) ===== */
 :root { --rest-bar-h: 64px; }
 .rest-bar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  position: fixed; left: 0; right: 0; bottom: var(--nav-space); z-index: 30;
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface); border-top: 1px solid var(--surface-2);
   box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35);
@@ -1041,11 +1048,9 @@ body.no-scroll { overflow: hidden; }
 .rest-close { font-size: 1.2rem; padding: 0 6px; }
 /* Con la barra a la vista: hueco al final de la página para que no tape
    nada, y lo que va pegado abajo sube por encima de ella. */
-body.has-rest-bar main { padding-bottom: calc(20px + var(--rest-bar-h) + env(safe-area-inset-bottom)); }
-body.has-rest-bar .select-bar { bottom: calc(var(--rest-bar-h) + env(safe-area-inset-bottom)); }
-body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area-inset-bottom)); }
-/* Botón de la cabecera de la tarjeta de cardio: Quitar */
-.exercise-head-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+body:is(.has-rest-bar, .has-nav) main { padding-bottom: calc(20px + var(--rest-space) + var(--nav-space) + env(safe-area-inset-bottom)); }
+body:is(.has-rest-bar, .has-nav) .select-bar { bottom: calc(var(--rest-space) + var(--nav-space) + env(safe-area-inset-bottom)); }
+body:is(.has-rest-bar, .has-nav) .toast { bottom: calc(16px + var(--rest-space) + var(--nav-space) + env(safe-area-inset-bottom)); }
 /* Dibujo del cronómetro (del color del texto) */
 .stopwatch-icon { width: 1em; height: 1em; flex: none; }
 /* Tarjeta de pesas, debajo de las series: "+ Añadir serie" y "⏱ Descanso" */
@@ -1059,6 +1064,7 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
 .exercise-foot .exercise-figure { flex: none; width: auto; }
 .exercise-foot .exercise-figure .body-svg { height: 100px; width: auto; }
 .exercise-foot-buttons { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cardio-foot-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .exercise-foot-buttons .btn, .exercise-foot-buttons .btn-remove {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   width: 100%; min-height: 48px; padding: 0 6px; border-radius: 12px; font-size: 0.95rem;
@@ -1258,7 +1264,7 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
 }
 .routine-train { justify-self: start; }
 .routine-delete { display: block; margin: 20px auto 8px; }
-.link-btn.danger { color: var(--danger); border-color: var(--danger); }
+.link-btn.danger { color: var(--danger); }
 /* Ventana para elegir ejercicio */
 .pick-modal { display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
 .pick-search {

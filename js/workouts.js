@@ -783,8 +783,10 @@
   // usuario. Consejos, equipo necesario y vídeo, de guide.js.
   // Devuelve { name, muscle, part, secondary, equipmentText, tips, media,
   //   inWorkout, muscleForAdd }.
+  // workoutId null: desde "Progreso", sin ningún entreno al que añadirlo.
   async function getExerciseView(workoutId, name) {
-    const workout = await getWorkout(workoutId);
+    const workout = workoutId ? await getWorkout(workoutId) : null;
+    const isIn = entry => !workout || (Boolean(entry) && workout.exercises.some(ex => ex.exerciseId === entry.id));
     const catalog = await storage.getCatalog();
     const key = nameKey(name);
     const entry = catalog.find(x => nameKey(x.name) === key) || null;
@@ -805,7 +807,7 @@
         cardio: machine,
         cardioFieldsText: ['Tiempo', ...fields].join(', ').replace(/, ([^,]*)$/, ' y $1'),
         muscle: null, part: null, secondary: [], equipmentText: '', tips: [], media: null,
-        inWorkout: Boolean(entry) && workout.exercises.some(ex => ex.exerciseId === entry.id),
+        inWorkout: isIn(entry),
         muscleForAdd: catalogInfo.CARDIO,
         progress: entry ? cardioProgressOf(await storage.getAllWorkouts(), entry.id) : null
       };
@@ -828,7 +830,7 @@
       equipmentText: (guide && guide.equipment) || catalogInfo.equipmentLabel(equipment) || '',
       tips: guide ? guide.tips.slice() : [],
       media: guide ? guide.media : null,
-      inWorkout: Boolean(entry) && workout.exercises.some(ex => ex.exerciseId === entry.id),
+      inWorkout: isIn(entry),
       // Sección donde se añade si se pulsa "+ Añadir a este entreno".
       muscleForAdd: muscle,
       // "Tu progreso": solo si ya está en el catálogo (si no, nunca se ha hecho).
@@ -1027,6 +1029,20 @@
       distancePoints: days.filter(d => d.distance > 0).map(d => ({ date: d.date, value: d.distance })),
       records: { maxTime, maxDistance }
     };
+  }
+
+  // Pantalla "Progreso": todo lo que se ha hecho alguna vez, lo más reciente
+  // primero. Lista de { name, cardio, days, lastDate, progress }.
+  async function progressList() {
+    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+    return catalog
+      .map(entry => {
+        const progress = entry.cardio ? cardioProgressOf(all, entry.id) : progressOf(all, entry);
+        const last = progress && progress.points[progress.points.length - 1];
+        return last && { name: entry.name, cardio: Boolean(entry.cardio), days: progress.points.length, lastDate: last.date, progress };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.lastDate.localeCompare(a.lastDate) || a.name.localeCompare(b.name, 'es'));
   }
 
   // ---------- Tu semana (portada) ----------
@@ -1430,6 +1446,7 @@
     agoText,
     lastTrainedBySplit,
     weekStats,
+    progressList,
     weekLevel,
     getWorkout,
     getWorkoutView,

@@ -65,6 +65,8 @@
     const view = await workouts.getWorkoutView(id);
     // Progresión: qué decir en cada ejercicio con objetivo de rutina.
     view.progression = await routines.progressionFor(view.workout);
+    // Cuánto cambian el peso los botones − y + (según el equipo, en kg o lb).
+    view.steps = (await routines.getProgression())[units.get()];
     // Filtro de equipo de "Recomendados" (se recuerda en este móvil).
     view.recEquipment = (await storage.getDeviceSettings()).recEquipment || null;
     ui.showWorkout(view, {
@@ -243,6 +245,67 @@
   }
 
   // Pantalla "Ver ejercicio", abierta desde el entreno "id".
+  // Progreso: la lista y, al tocar un ejercicio, su ficha (sin entreno).
+  async function showProgress() {
+    ui.showProgress({ list: await workouts.progressList(), weight: await profile.latestWeight() });
+  }
+
+  async function showProgressExercise(name) {
+    ui.showExercise(await workouts.getExerciseView(null, name), { onBack: () => goBackOr('/progreso') });
+  }
+
+  // Empieza (o abre) el entreno de hoy de un día de la rutina en uso.
+  async function startRoutineDay(info, dayId) {
+    const workout = await routines.startDay(info.routine.id, dayId);
+    goTo(workoutPath(workout.id));
+  }
+
+  // "Hacer otro día": elige otro día de la rutina para hoy. La rutina no cambia.
+  async function pickOtherDay() {
+    const info = await routines.todayInfo();
+    const dayId = await ui.ask({
+      title: '¿Qué día haces hoy?',
+      message: 'Solo cambia el entreno de hoy. Tu rutina se queda igual.',
+      buttons: [...info.days.filter(d => !d.today).map(d => ({ label: d.label, value: d.id })), { label: 'Cancelar', value: null, focus: true }]
+    });
+    if (dayId) await startRoutineDay(info, dayId);
+  }
+
+  // "Entrenar" (barra de abajo): seguir el entreno de hoy, hacer lo que toca
+  // en la rutina o elegir otro.
+  async function trainMenu() {
+    const today = (await workouts.listWorkouts()).find(w => w.date === workouts.todayISO() && w.exercises.length > 0);
+    const info = await routines.todayInfo();
+    const planned = info && info.day && !info.done
+      && !(today && today.routineDay && today.routineDay.dayId === info.day.id) ? info.day : null;
+    const first = [];
+    if (today) first.push({ label: 'Seguir: ' + workouts.workoutTitle(today), value: () => goTo(workoutPath(today.id)) });
+    if (planned) first.push({ label: 'Hoy toca: ' + planned.splitLabel, value: () => startRoutineDay(info, planned.id) });
+    const cancel = { label: 'Cancelar', value: null };
+    const splits = catalog.SPLITS.map(s => ({
+      label: s.label,
+      value: async () => {
+        if (s.code === 'custom') goTo('/nuevo/personalizado');
+        else goTo(workoutPath((await workouts.startToday(s.code)).id));
+      }
+    }));
+    const chooseSplit = () => ui.ask({ title: '¿Qué entrenas hoy?', buttons: [...splits, cancel] });
+    let choice;
+    if (first.length) {
+      first[0].kind = 'primary';
+      choice = await ui.ask({ title: 'Entrenar', buttons: [...first, { label: 'Otro entreno…', value: 'other' }, cancel] });
+      if (choice === 'other') choice = await chooseSplit();
+    } else {
+      choice = await chooseSplit();
+    }
+    if (choice) await choice();
+  }
+
+  // Los fallos de un botón se enseñan en la pantalla.
+  const safely = task => async () => {
+    try { await task(); } catch (err) { ui.showError(err.message); }
+  };
+
   async function showExercise(id, name) {
     const view = await workouts.getExerciseView(id, name);
     ui.showExercise(view, {
@@ -302,14 +365,8 @@
     const weight = await profile.latestWeight();   // fila "Mi peso"
     const routine = await routines.todayInfo();     // "Hoy toca"
     ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week, weight, routine }, {
-      onRoutineToday: async () => {
-        try {
-          const workout = await routines.startDay(routine.routine.id, routine.day.id);
-          goTo(workoutPath(workout.id));
-        } catch (err) {
-          ui.showError(err.message);
-        }
-      },
+      onRoutineToday: safely(() => startRoutineDay(routine, routine.day.id)),
+      onOtherDay: safely(pickOtherDay),
       onBackup: exportBackup,
       onWeek: (offset) => workouts.weekStats(offset),
       onStartSplit: async (code) => {
@@ -688,6 +745,10 @@
     // (Los de esta pantalla salen después de dibujarla.)
     ui.hideToast();
     const match = path.match(/^\/entreno\/([^/]+)(\/editar|\/ejercicio\/(.+))?$/);
+    updateNavBar(match || path.startsWith('/nuevo') ? false
+      : path === '/' ? 'home'
+      : path.startsWith('/rutina') ? 'routines'
+      : path.startsWith('/progreso') || path === '/peso' ? 'progress' : null);
     try {
       // Antes de dibujar, para que la lista ya no lo muestre.
       await leaveEmptyWorkout(match ? decodeURIComponent(match[1]) : null);
@@ -699,6 +760,10 @@
         await showList();
       } else if (path === '/ajustes') {
         await showSettings();
+      } else if (path === '/progreso') {
+        await showProgress();
+      } else if (path.startsWith('/progreso/')) {
+        await showProgressExercise(decodeURIComponent(path.slice('/progreso/'.length)));
       } else if (path === '/peso') {
         await showWeight();
       } else if (path === '/rutinas') {
@@ -825,6 +890,7 @@
   // ---------- Barra de descanso ----------
   // Va fuera de la pantalla que se redibuja: sigue contando al cambiar de
   // pantalla. timer.js avisa de cada cambio y la barra se actualiza.
+  const updateNavBar = ui.navBar({ onTrain: safely(trainMenu) });
   const updateRestBar = ui.restBar({
     onMinus: () => timer.add(-timer.STEP),
     onPlus: () => timer.add(timer.STEP),

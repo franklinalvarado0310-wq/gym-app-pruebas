@@ -11,6 +11,7 @@
       steps: [
         'En la portada, toca lo que vas a entrenar hoy: Empuje, Piernas, Cardio… Se abre el entreno de hoy con sus músculos.',
         '¿Quieres elegir tú los músculos? Toca "Personalizado".',
+        'Con la barra de abajo vas a Inicio, Rutinas y Progreso desde casi cualquier pantalla. "Entrenar" sigue el entreno de hoy o empieza otro. Dentro de un entreno la barra no sale, para dejarte más sitio.',
         'Para apuntar un entreno de otro día: "Ver todos" › "+ Nuevo entreno" y cambia la fecha.',
         'Todo se guarda solo, no hay botón Guardar. Puedes preparar el entreno en casa: lo que dejes vacío se quita solo al día siguiente.'
       ]
@@ -19,6 +20,7 @@
       title: 'Apuntar series (reps, kg y ✓)',
       steps: [
         'Cada fila es una serie: escribe las repeticiones (Reps) y el peso (kg o lb).',
+        'Al tocar una casilla salen debajo los botones − y +, para cambiar el número sin escribirlo. Cuánto cambia el peso se elige en Ajustes › Rutinas y progresión.',
         'Al terminar la serie, toca ✓: la fila se pone verde y empieza el descanso.',
         'Arriba del entreno de hoy, la barra se llena con cada ✓ y te dice cuántas series llevas ("5 de 12 series"). Las máquinas de cardio cuentan al tocar ✓ Hecho.',
         '"+ Añadir serie" copia la serie anterior. La ✕ de la fila la borra.',
@@ -62,7 +64,7 @@
     {
       title: 'Tu progreso y récords',
       steps: [
-        'Toca el nombre de un ejercicio (el que lleva ›) para abrir su ficha.',
+        'Toca "Progreso" en la barra de abajo: verás todos tus ejercicios con su récord. Toca uno para ver su gráfica. Dentro de un entreno, toca el nombre del ejercicio (el que lleva ›).',
         'En "Tu progreso" verás una gráfica de tu peso máximo cada día (en cardio, minutos y distancia). Hace falta haberlo hecho al menos dos días.',
         'Debajo, tus récords: peso máximo y mejor serie (en cardio, más tiempo y más distancia).',
         'En "Tu progreso" verás también tu 1RM estimado: el peso que podrías levantar una sola vez, calculado con tus series. Es solo una estimación.',
@@ -75,7 +77,7 @@
     {
       title: 'Nota y foto de la máquina',
       steps: [
-        'Toca "Nota" en la tarjeta de un ejercicio (en cardio es una casilla) y apunta cómo ajustas la máquina: "Asiento en el 3", "Sillín en el 5"… Para verla entera, cambiarla o borrarla, tócala.',
+        'Toca "Nota" en la tarjeta de un ejercicio o una máquina y apunta cómo ajustas la máquina: "Asiento en el 3", "Sillín en el 5"… Para verla entera, cambiarla o borrarla, tócala.',
         'Toca "Foto" para hacer una foto de la máquina o elegirla de la galería.',
         'La nota y la foto salen en todos tus entrenos con ese ejercicio.',
         'Toca la foto para verla en grande, cambiarla o borrarla.'
@@ -98,6 +100,7 @@
         'Cada ejercicio tiene un objetivo, por ejemplo "3 × 8–12": 3 series de 8 a 12 repeticiones. Tócalo (✎) para cambiarlo.',
         '¿Empiezas? En "Mis rutinas" hay una rutina de ejemplo (Cuerpo completo, lunes, miércoles y viernes, casi todo en máquina). Cópiala y cámbiala a tu gusto.',
         'Con una rutina en uso, la portada dice "Hoy toca: Empuje". Tócalo y el entreno sale preparado, con los números de la última vez en gris. Si un día no entrenas, no pasa nada.',
+        '¿Hoy prefieres otro día de tu rutina? En la portada, toca "Hacer otro día" y elígelo. Solo cambia el entreno de hoy; la rutina se queda igual.',
         'Subir de peso: cuando haces todas las series del objetivo con ✓ al máximo de repeticiones (por ejemplo 3 × 12), la próxima vez la app te propone subir un poco (nunca más del 10 %). Tú decides: "Subir" (las repeticiones vuelven al mínimo, por ejemplo 3 × 8, y vas subiendo otra vez) o "Seguir".',
         'Cuánto se sube con cada equipo (barra, mancuernas, máquina, polea) se cambia en Ajustes › Rutinas y progresión.'
       ]

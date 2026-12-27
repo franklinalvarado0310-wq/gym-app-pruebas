@@ -135,7 +135,7 @@
   // week: resumen de la semana para "Tu semana" (ver workouts.weekStats);
   //   onWeek(offset) da el de otra semana (flechas ‹ ›).
   // routine: lo de routines.todayInfo (null si no hay rutina activa).
-  function showHome({ recent, lastBySplit, backup, greeting, week, weight, routine }, { onStartSplit, onCustom, onBackup, onWeek, onRoutineToday }) {
+  function showHome({ recent, lastBySplit, backup, greeting, week, weight, routine }, { onStartSplit, onCustom, onBackup, onWeek, onRoutineToday, onOtherDay }) {
     const B = window.GymApp.body;
 
     // Botón de una división: figura (frente y espalda) y, a su lado, nombre y
@@ -165,7 +165,7 @@
         return el('button', { class: 'card routine-today is-training', type: 'button', onclick: onRoutineToday },
           el('span', { class: 'routine-today-text' },
             el('span', { class: 'routine-today-title', text: 'Hoy toca: ' + routine.day.splitLabel }),
-            el('span', { class: 'routine-today-sub', text: (routine.done ? 'Ya has entrenado hoy ✓' : countText(routine.count, 'ejercicio', 'ejercicios'))
+            el('span', { class: 'routine-today-sub', text: (routine.done ? 'Ya has entrenado hoy ✓' + (routine.doneOther ? ' ' + routine.doneOther : '') : countText(routine.count, 'ejercicio', 'ejercicios'))
               + ' · ' + routine.routine.name })),
           arrow);
       }
@@ -181,7 +181,11 @@
       greeting ? el('h2', { class: 'home-greeting', text: greeting }) : null,
       backup.overdue ? backupBanner(backup, onBackup) : null,
       routineCard(),
-      el('h2', { class: 'section-title home-title', text: 'Entrenar hoy' }),
+      // Con rutina: "Hacer otro día" para cambiar el de hoy sin tocar la rutina.
+      el('div', { class: 'list-header home-title' },
+        el('h2', { class: 'section-title', text: 'Entrenar hoy' }),
+        routine && routine.days.some(d => !d.today)
+          ? el('button', { class: 'link-btn', type: 'button', onclick: onOtherDay }, 'Hacer otro día') : null),
       // 8 botones de dos en dos; Cardio y Personalizado, juntos en la última fila.
       el('div', { class: 'split-grid' }, C.SPLITS.map(splitTile)),
       el('div', { class: 'list-header' },
@@ -800,6 +804,7 @@
                 suggestHelpHere: ex === firstSuggested,
                 superset: supersetInfo(ex),
                 progression: (view.progression || {})[ex.id] || null,
+                steps: view.steps,
                 actions,
                 run,
                 onDetailsChanged,
@@ -1119,27 +1124,7 @@
     });
   }
 
-  // "Nota de la máquina": casilla pequeña y opcional ("Sillín en el 5").
-  // Va con el ejercicio del catálogo: sale rellena en todos sus entrenos.
-  // Se guarda al salir de la casilla o con Intro.
-  function noteField(ex, info, actions, run) {
-    let saved = (info && info.note) || '';
-    const input = el('input', {
-      type: 'text', class: 'note-input', maxlength: '60', autocomplete: 'off', enterkeyhint: 'done',
-      placeholder: 'Nota de la máquina (p. ej. ' + (ex.cardio ? 'Sillín en el 5' : 'Asiento en el 3') + ')',
-      'aria-label': 'Nota de la máquina de ' + ex.name
-    });
-    input.value = saved;
-    input.addEventListener('keydown', event => { if (event.key === 'Enter') input.blur(); });
-    input.addEventListener('change', async () => {
-      const result = await run(() => actions.onSaveNote(ex.exerciseId, input.value));
-      if (result !== undefined) saved = result;
-      input.value = saved;
-    });
-    return input;
-  }
-
-  // La nota en la tarjeta de pesas: si hay nota escrita, arriba, en una línea
+  // La nota de cada tarjeta: si hay nota escrita, arriba, en una línea
   // (la larga se corta con "…"); y el botón "Nota", abajo. Tocar cualquiera de
   // los dos abre una ventana con la nota entera para cambiarla o borrarla.
   function noteButtons(ex, info, actions, run) {
@@ -1156,7 +1141,7 @@
     }
     async function edit() {
       const written = await askText({
-        title: 'Nota de la máquina', label: ex.name, placeholder: 'Asiento en el 3',
+        title: 'Nota de la máquina', label: ex.name, placeholder: ex.cardio ? 'Sillín en el 5' : 'Asiento en el 3',
         okLabel: 'Guardar', value: saved, multiline: true, deleteLabel: saved ? 'Borrar nota' : null
       });
       if (written === null || written === saved) return;
@@ -1380,6 +1365,34 @@
     card.classList.add('flash');
   }
 
+  // Barra fija de abajo: Inicio, Rutinas, Entrenar y Progreso. Va fuera de la
+  // pantalla que se redibuja. En un entreno no sale: allí hace falta el sitio
+  // para apuntar (y la barra del descanso). Devuelve update(activo): "home",
+  // "routines", "progress", null (ninguno encendido) o false (sin barra).
+  function navBar({ onTrain }) {
+    const item = (key, text, href, shapes) => {
+      const content = [lineIcon(shapes), el('span', { text })];
+      return href
+        ? el('a', { class: 'nav-item', href, 'data-nav': key }, content)
+        : el('button', { class: 'nav-item nav-train', type: 'button', 'data-nav': key, onclick: onTrain }, content);
+    };
+    const bar = el('nav', { class: 'nav-bar', 'aria-label': 'Menú' },
+      el('div', { class: 'nav-inner' },
+        item('home', 'Inicio', '#/', '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'),
+        item('routines', 'Rutinas', '#/rutinas', '<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>'),
+        item('train', 'Entrenar', null, '<path d="M8 12h8M8 7v10M16 7v10M4.5 9.5v5M19.5 9.5v5"/>'),
+        item('progress', 'Progreso', '#/progreso', '<path d="M4 20h16M4 16l5-5 4 3 7-8"/>')));
+    document.body.append(bar);
+    return function update(active) {
+      bar.hidden = active === false;
+      document.body.classList.toggle('has-nav', active !== false);
+      bar.querySelectorAll('.nav-item').forEach(n => {
+        if (n.dataset.nav === active) n.setAttribute('aria-current', 'page');
+        else n.removeAttribute('aria-current');
+      });
+    };
+  }
+
   // Panel de ⏱: elegir el tiempo de descanso antes de empezar.
   // seconds: tiempo propuesto (el último de este ejercicio).
   // limits: { presets, step, min, max }.
@@ -1588,7 +1601,7 @@
   // superset: { order, partnerId, partnerName } si está en una superserie.
   // progression: lo de routines.progressionFor para este ejercicio (o null).
   // suggestHelpHere: si esta tarjeta explica los números en gris (solo la primera).
-  function exerciseCard({ ex, lastTime, info, openDetails, suggestHelpHere, superset, progression, actions, run, onDetailsChanged, onDoneChanged }) {
+  function exerciseCard({ ex, lastTime, info, openDetails, suggestHelpHere, superset, progression, steps, actions, run, onDetailsChanged, onDoneChanged }) {
     const details = detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged });
     // Cómo se apunta: repeticiones o segundos (por tiempo); el peso es
     // "lastre" (opcional) en los de peso corporal.
@@ -1608,6 +1621,29 @@
       if (helpLine) helpLine.showHelp(!rows.some(r => r.classList.contains('is-done')));
       suggestHelp.style.display = suggestHelpHere && rows.some(r => r.classList.contains('is-suggested')) ? '' : 'none';
     };
+    // Botones − y + de la casilla que se está tocando: salen debajo de su
+    // serie. Se quedan hasta tocar otra casilla o el ✓ (si se fueran al salir
+    // de la casilla, la página se movería justo al ir a tocar otro botón).
+    // El peso cambia lo mismo que en Ajustes › Rutinas y progresión.
+    const kgStep = steps[(info && info.equipment) || 'machine'] || steps.cable;
+    function showStepper(row, input, step, name, first) {
+      const press = direction => {
+        const now = parseFloat(input.value.replace(',', '.')) || 0;
+        const next = now ? Math.max(0, Math.round((now + direction * step) * 100) / 100) : direction > 0 ? first : 0;
+        if (next === now) return;
+        input.value = next ? String(next).replace('.', ',') : '';
+        input.dispatchEvent(new Event('change'));
+      };
+      const button = (direction, sign, verb) => el('button', {
+        class: 'step-btn', type: 'button', 'aria-label': verb + ' ' + W.displayNumber(step) + ' ' + name,
+        // Sin quitar el cursor de la casilla (el teclado no se cierra).
+        onpointerdown: event => event.preventDefault(), onmousedown: event => event.preventDefault(),
+        onclick: () => press(direction)
+      }, sign + ' ' + W.displayNumber(step));
+      document.querySelectorAll('.set-stepper').forEach(n => n.remove());
+      row.after(el('div', { class: 'set-stepper', role: 'group', 'aria-label': 'Cambiar ' + name },
+        button(-1, '−', 'Quitar'), el('span', { class: 'step-name', text: name }), button(1, '+', 'Sumar')));
+    }
     const rows = ex.sets.map((set, index) => {
       const n = index + 1;
       // Con objetivo de rutina, la casilla vacía enseña el rango ("8–12").
@@ -1622,9 +1658,11 @@
       // Al terminar de escribir, se guarda y se muestra el número "limpio".
       [[repsInput, amountField], [kgInput, 'kg']].forEach(([input, field]) => {
         input.addEventListener('change', async () => {
-          const saved = await run(() => actions.onUpdateSet(ex.id, index, field, input.value));
+          const written = input.value;
+          const saved = await run(() => actions.onUpdateSet(ex.id, index, field, written));
           if (saved !== undefined) {
-            input.value = field === 'kg' ? U.display(saved) : W.displayNumber(saved);
+            // Si mientras se guardaba ha cambiado otra vez (+ + +), no se pisa.
+            if (input.value === written) input.value = field === 'kg' ? U.display(saved) : W.displayNumber(saved);
             row.classList.remove('is-suggested');
             syncHelp();
           }
@@ -1646,8 +1684,14 @@
           row.classList.remove('is-suggested');
           doneBtn.setAttribute('aria-pressed', String(done));
           syncHelp();
+          if (row.nextElementSibling && row.nextElementSibling.classList.contains('set-stepper')) row.nextElementSibling.remove();
         }
       }, '✓');
+      // Con la casilla vacía, "+" empieza por el mínimo del objetivo (o por un paso).
+      repsInput.addEventListener('focus', () => showStepper(row, repsInput, timed ? 5 : 1,
+        timed ? 'segundos' : 'repeticiones', (ex.target && ex.target.min) || (timed ? 5 : 1)));
+      kgInput.addEventListener('focus', () => showStepper(row, kgInput, kgStep,
+        (ballast ? 'lastre' : 'peso') + ' (' + U.get() + ')', kgStep));
 
       row.append(
         el('span', { class: 'set-num', text: String(index + 1) }),
@@ -1728,7 +1772,7 @@
       el('div', { class: 'exercise-foot' },
         details.figure,
         el('div', { class: 'exercise-foot-buttons' },
-          photoSlot({ ex, actions, run, wide: true }),
+          photoSlot({ ex, actions, run }),
           note.button,
           // Unir con otro ejercicio en una superserie, o separarlos si ya lo está.
           superset
@@ -1833,6 +1877,7 @@
     });
 
     const lastLine = lastTimeLine(lastTime, 'Apunta al menos el tiempo y pulsa ✓ Hecho');
+    const note = noteButtons(ex, info, actions, run);
 
     // ✓ Hecho: sin tiempo no se marca. No empieza el descanso.
     const doneBtn = el('button', {
@@ -1868,18 +1913,18 @@
           el('button', {
             class: 'title-link', type: 'button', 'aria-label': 'Ver ejercicio: ' + ex.name,
             onclick: () => run(() => actions.onOpenExercise(ex.name))
-          }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
-        el('div', { class: 'exercise-head-actions' }, removeButton(ex, actions, run))
+          }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' })))
       ),
       ex.target ? el('div', { class: 'target-line', text: 'Objetivo: ' + window.GymApp.routines.targetText(ex.target, 'cardio') }) : null,
-      // "Última vez" y, a la derecha, la foto de la máquina.
-      el('div', { class: 'exercise-info' },
-        el('div', { class: 'exercise-info-main' }, lastLine),
-        photoSlot({ ex, actions, run })
-      ),
-      noteField(ex, info, actions, run),
+      lastLine,
+      note.line,
       el('div', { class: 'cardio-grid' }, timeField, fields),
-      doneBtn
+      doneBtn,
+      el('div', { class: 'exercise-foot' },
+        el('div', { class: 'exercise-foot-buttons cardio-foot-buttons' },
+          photoSlot({ ex, actions, run }),
+          note.button,
+          removeButton(ex, actions, run)))
     );
     setDone(Boolean(ex.cardio && ex.cardio.done));
     return card;
@@ -1909,8 +1954,8 @@
   // en grande) o el botón "📷 Foto" para hacerla o elegirla de la galería.
   // wide: a lo ancho, como un botón más de la tarjeta de pesas (la miniatura
   // ocupa el sitio del botón "Foto").
-  function photoSlot({ ex, actions, run, wide }) {
-    const slot = el('div', { class: 'photo-slot' + (wide ? ' photo-slot-wide' : '') });
+  function photoSlot({ ex, actions, run }) {
+    const slot = el('div', { class: 'photo-slot' });
     const catalogId = ex.exerciseId;
 
     function show(url) {
@@ -1921,9 +1966,9 @@
         }, el('img', { src: url, alt: '' })));
       } else {
         slot.replaceChildren(el('button', {
-          class: wide ? 'btn btn-secondary' : 'photo-add', type: 'button', 'aria-label': 'Hacer o elegir una foto de ' + ex.name,
+          class: 'btn btn-secondary', type: 'button', 'aria-label': 'Hacer o elegir una foto de ' + ex.name,
           onclick: choosePhoto
-        }, wide ? cameraIcon() : el('span', { class: 'photo-add-icon', 'aria-hidden': 'true', text: '📷' }),
+        }, cameraIcon(),
           el('span', { text: 'Foto' })));
       }
     }
@@ -2109,6 +2154,47 @@
             onclick: () => run(() => actions.onAdd())
           }, '+ Añadir a este entreno')
     );
+  }
+
+  // ---------- Pantalla: Progreso ----------
+  // list: ver workouts.progressList. Tocar uno abre su gráfica y sus récords.
+  function showProgress({ list, weight }) {
+    // El récord en una línea: "Récord: 72,5 kg × 10", "Más tiempo: 25 min".
+    const recordText = ({ cardio, progress }) => {
+      const r = progress.records;
+      const side = progress.perSide ? ' por lado' : '';
+      if (cardio) return 'Más tiempo: ' + W.secondsText(r.maxTime.seconds);
+      if (progress.kind === 'time') return 'Récord: ' + W.secondsText(r.maxTime.seconds) + side;
+      if (progress.byReps) return 'Récord: ' + r.maxReps.reps + ' reps' + side;
+      return 'Récord: ' + U.format(r.maxWeight.kg) + ' × ' + r.maxWeight.reps + side;
+    };
+    const arrow = () => el('span', { class: 'weight-row-arrow', 'aria-hidden': 'true', text: '›' });
+    const row = item => el('a', { class: 'card weight-row progress-row', href: '#/progreso/' + encodeURIComponent(item.name) },
+      el('span', { class: 'progress-row-text' },
+        el('span', { class: 'weight-row-text', text: item.name }),
+        el('span', { class: 'card-sub', text: recordText(item) }),
+        el('span', { class: 'card-sub', text: W.agoText(item.lastDate) + ' · ' + countText(item.days, 'entreno', 'entrenos') })),
+      arrow());
+    const rows = el('div', { class: 'progress-rows' });
+    const search = el('input', { type: 'search', class: 'progress-search', placeholder: 'Buscar ejercicio', 'aria-label': 'Buscar ejercicio', autocomplete: 'off' });
+    function update() {
+      const typed = nameKey(search.value);
+      const found = list.filter(item => nameKey(item.name).includes(typed));
+      rows.replaceChildren(...(found.length ? found.map(row)
+        : [el('p', { class: 'empty-hint', text: 'Ningún ejercicio con ese nombre.' })]));
+    }
+    search.addEventListener('input', update);
+    if (list.length) update();
+    screen('progress',
+      el('h2', { class: 'screen-title', text: 'Progreso' }),
+      el('a', { class: 'card weight-row', href: '#/peso' },
+        el('span', { class: 'weight-row-text', text: weight ? 'Mi peso: ' + U.format(weight.kg) : 'Apunta tu peso' }), arrow()),
+      el('a', { class: 'card weight-row', href: '#/entrenos' },
+        el('span', { class: 'weight-row-text', text: 'Todos mis entrenos' }), arrow()),
+      el('h3', { class: 'section-title progress-title', text: 'Tus ejercicios' }),
+      list.length === 0
+        ? el('p', { class: 'empty-hint', text: 'Aquí verás tus récords y tus gráficas. Apunta tu primer entreno para empezar.' })
+        : el('div', {}, list.length > 8 ? search : null, rows));
   }
 
   // ---------- "Tu progreso" (en Ver ejercicio) ----------
@@ -2297,7 +2383,7 @@
     };
     const pts = points.map(p => ({ ...p, y: shown(p.value), t: Date.parse(p.date) }));
 
-    const Wd = 320, Ht = 180, left = 40, right = 14, top = 22, bottom = 26;
+    const Wd = 320, Ht = 190, left = 46, right = 14, top = 26, bottom = 30;
     const ys = pts.map(p => p.y).concat(goal == null ? [] : [goal]);
     const ticks = niceTicks(Math.min(...ys), Math.max(...ys), integer);
     const yMin = ticks[0], yMax = ticks[ticks.length - 1];
@@ -2308,12 +2394,12 @@
     const svg = svgEl('svg', { viewBox: `0 0 ${Wd} ${Ht}`, class: 'progress-chart', role: 'img' });
     ticks.forEach(v => {
       svg.append(svgEl('line', { x1: left, x2: Wd - right, y1: y(v), y2: y(v), class: 'chart-grid' }));
-      const label = svgEl('text', { x: left - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'chart-text' });
+      const label = svgEl('text', { x: left - 6, y: y(v) + 5, 'text-anchor': 'end', class: 'chart-text' });
       label.textContent = String(v).replace('.', ',');
       svg.append(label);
     });
     [[pts[0], 'start'], [pts[pts.length - 1], 'end']].forEach(([p, anchor]) => {
-      const label = svgEl('text', { x: x(p.t), y: Ht - 6, 'text-anchor': anchor, class: 'chart-text' });
+      const label = svgEl('text', { x: x(p.t), y: Ht - 7, 'text-anchor': anchor, class: 'chart-text' });
       label.textContent = W.shortDate(p.date);
       svg.append(label);
     });
@@ -2330,7 +2416,7 @@
     // El punto más alto (el primero, si se repite) lleva su valor encima.
     const best = pts.reduce((a, b) => (b.y > a.y ? b : a));
     const bestLabel = svgEl('text', {
-      x: Math.min(Math.max(x(best.t), left + 20), Wd - right - 20), y: y(best.y) - 10,
+      x: Math.min(Math.max(x(best.t), left + 28), Wd - right - 22), y: y(best.y) - 11,
       'text-anchor': 'middle', class: 'chart-text chart-best'
     });
     bestLabel.textContent = text(best.value);
@@ -3103,5 +3189,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showRoutines, showRoutineEditor, pickExercise, targetPicker, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
+  window.GymApp.ui = { navBar, showProgress, showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showRoutines, showRoutineEditor, pickExercise, targetPicker, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
 })();
