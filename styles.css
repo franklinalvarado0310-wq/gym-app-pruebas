@@ -899,12 +899,12 @@ main > .home-title:first-child { margin-top: 0; }
 .video-mark { color: var(--accent); }
 .exercise-media {
   display: grid; place-items: center;
-  aspect-ratio: 4 / 3;
-  margin-bottom: 20px;
-  background: var(--surface); border-radius: var(--radius);
+  aspect-ratio: 1 / 1;
+  background: #fff; border-radius: var(--radius);
   overflow: hidden;
 }
-.exercise-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.exercise-media-wrap { margin-bottom: 20px; }
+.exercise-video { width: 100%; height: 100%; object-fit: contain; background: #fff; }
 
 /* Sin vídeo: imagen inicial y final alternándose con un fundido (ui.exerciseMove).
    Vuelta de 4 s: 1,5 s inicio, 0,5 s fundido, 1,5 s final, 0,5 s fundido. */
@@ -932,7 +932,7 @@ main > .home-title:first-child { margin-top: 0; }
 /* "Reducir movimiento" del móvil: solo la imagen final, sin botón. */
 @media (prefers-reduced-motion: reduce) {
   .exercise-move .move-end { opacity: 1; animation: none; }
-  .move-pause { display: none; }
+  .move-pause:not(.video-pause) { display: none; }
 }
 
 .exercise-block { margin-bottom: 22px; }

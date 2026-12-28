@@ -23,7 +23,7 @@
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '2.2';
+  const APP_VERSION = '2.3';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)

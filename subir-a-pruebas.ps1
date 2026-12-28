@@ -17,6 +17,8 @@
   - Franja "VERSIÓN DE PRUEBAS - no usar" con la fecha de la subida, nombre
     "PRUEBAS" en la ficha de instalación y la pestaña, copias de seguridad
     "PRUEBAS-fibra-a-fibra-…" y aviso para que los buscadores no la muestren.
+  - Vídeos de prueba ($videos): se copian de app\media\ (allí no se suben a
+    GitHub) y se ponen en la lista VIDEOS de js/guide.js, solo en pruebas.
 #>
 param(
   [switch]$SinSubir,
@@ -59,6 +61,15 @@ $list = [regex]::Match($sw, 'const APP_FILES = \[(.*?)\];', 'Singleline')
 if (-not $list.Success) { throw 'No encuentro APP_FILES en sw.js. No se sube nada.' }
 $files = @([regex]::Matches($list.Groups[1].Value, "'\./([^']+)'") | ForEach-Object { $_.Groups[1].Value }) + 'sw.js'
 
+# Vídeos de prueba (nombre del ejercicio en Recomendados = archivo). No están
+# en APP_FILES: cada uno se descarga al abrir su ficha.
+$videos = [ordered]@{
+  'Press banca con barra' = 'media/prueba-press-banca-barra.mp4'
+  'Curl con mancuernas'   = 'media/prueba-curl-mancuernas.mp4'
+  'Sentadilla con barra'  = 'media/prueba-sentadilla-barra.mp4'
+}
+$files += @($videos.Values)
+
 # 2. Copiar la app (sobrescribe la copia anterior). Los archivos que ya no son
 #    de la app se quitan; si no se pueden quitar, se avisa (no para la subida).
 #    Los archivos con el mismo contenido (hash) no se vuelven a copiar: el
@@ -99,6 +110,9 @@ Set-Exact 'js/storage.js' "const PHOTO_DB = 'gymapp-photos';" "const PHOTO_DB = 
 Set-Exact 'sw.js' "const CACHE_NAME = 'mis-entrenos-' + CACHE_VERSION;" "const CACHE_NAME = 'fibra-pruebas-' + CACHE_VERSION;"
 Set-Exact 'sw.js' "name.startsWith('mis-entrenos-')" "name.startsWith('fibra-pruebas-')"
 Set-Pattern 'sw.js' "const CACHE_VERSION = '(v\d+)';" "const CACHE_VERSION = '`$1-p$sello';"
+# Vídeos de prueba en la ficha "Ver ejercicio".
+$lista = ($videos.Keys | ForEach-Object { "'$_': '$($videos[$_])'" }) -join ', '
+Set-Exact 'js/guide.js' 'const VIDEOS = {};' "const VIDEOS = { $lista };"
 # Copias de seguridad con otro nombre de archivo.
 Set-Exact 'js/backup.js' "'fibra-a-fibra-' + W.todayISO()" "'PRUEBAS-fibra-a-fibra-' + W.todayISO()"
 # Nombre en la ficha de instalación y en la pestaña.

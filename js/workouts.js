@@ -912,7 +912,7 @@
       secondary,
       equipmentText: (guide && guide.equipment) || catalogInfo.equipmentLabel(equipment) || '',
       tips: guide ? guide.tips.slice() : [],
-      media: guide ? guide.media : null,
+      media: window.GymApp.guide.mediaFor(name),
       inWorkout: isIn(entry),
       // Sección donde se añade si se pulsa "+ Añadir a este entreno".
       muscleForAdd: muscle,

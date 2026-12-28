@@ -6,14 +6,13 @@
  * Cada ficha va por el nombre exacto del ejercicio en Recomendados:
  *   equipment: texto del equipo necesario
  *   tips: 3 o 4 consejos cortos de técnica
- *   media (opcional): vídeo grabado por Franklin, que sale arriba en bucle
- *     y sin sonido; en Recomendados el ejercicio lleva "▶". Sin media, arriba
- *     sale directamente la figura de los músculos. Ejemplo:
- *       media: { type: 'video', src: 'videos/press-banca-con-barra.mp4' }
- *     (los vídeos irían en la carpeta videos/ y en APP_FILES de sw.js).
- *     Sin vídeo, también una pareja de imágenes (inicio y final) que se
+ *   media (opcional): una pareja de imágenes (inicio y final) que se
  *     alternan con un fundido:
  *       media: { type: 'images', start: 'media/HOM-001-inicio.png', end: '...' }
+ *
+ * Los vídeos van aparte, en VIDEOS (abajo): salen arriba, en bucle y sin
+ * sonido, y en Recomendados el ejercicio lleva "▶". NO van en APP_FILES de
+ * sw.js: cada uno se descarga al abrir su ficha (sin internet, no sale).
  */
 (function () {
   'use strict';
@@ -216,6 +215,12 @@
     }
   };
 
+  // Vídeos: nombre exacto en Recomendados → archivo. Vacía hasta tener la
+  // licencia clara; los de prueba los pone subir-a-pruebas.ps1 (busca esta
+  // línea tal cual) solo en la app de pruebas.
+  const VIDEOS = { 'Press banca con barra': 'media/prueba-press-banca-barra.mp4', 'Curl con mancuernas': 'media/prueba-curl-mancuernas.mp4', 'Sentadilla con barra': 'media/prueba-sentadilla-barra.mp4' };
+  const VIDEO_BY_KEY = new Map(Object.entries(VIDEOS).map(([name, src]) => [nameKey(name), src]));
+
   const BY_KEY = new Map(Object.entries(GUIDE).map(([name, entry]) =>
     [nameKey(name), { media: null, ...entry }]));
 
@@ -224,12 +229,19 @@
     return BY_KEY.get(nameKey(name)) || null;
   }
 
-  // ¿Tiene vídeo (o pareja de imágenes animada)? (para el "▶" de Recomendados)
-  function hasVideo(name) {
+  // Lo que se mueve arriba de la ficha: { type: 'video', src }, la pareja de
+  // imágenes o null. Un ejercicio puede tener vídeo aunque no tenga ficha.
+  function mediaFor(name) {
+    const src = VIDEO_BY_KEY.get(nameKey(name));
+    if (src) return { type: 'video', src };
     const entry = guideFor(name);
-    return Boolean(entry && entry.media &&
-      (entry.media.type === 'video' || entry.media.type === 'images'));
+    return entry ? entry.media : null;
   }
 
-  window.GymApp.guide = { guideFor, hasVideo };
+  // ¿Tiene vídeo (o pareja de imágenes animada)? (para el "▶" de Recomendados)
+  function hasVideo(name) {
+    return Boolean(mediaFor(name));
+  }
+
+  window.GymApp.guide = { guideFor, mediaFor, hasVideo };
 })();

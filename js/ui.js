@@ -2567,12 +2567,25 @@
   function exerciseVideo(media, name) {
     if (media && media.type === 'images') return exerciseMove(media, name);
     if (!media || media.type !== 'video') return null;
+    // Con "reducir movimiento" en el móvil no empieza solo: se toca el botón.
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const video = el('video', {
-      src: media.src, class: 'exercise-video', 'aria-label': 'Vídeo: ' + name,
-      muted: '', loop: '', autoplay: '', playsinline: ''
+      class: 'exercise-video', 'aria-label': 'Vídeo: ' + name,
+      muted: '', loop: '', playsinline: '', preload: 'auto'
     });
     video.muted = true;   // sin sonido, para que el móvil deje reproducirlo solo
-    return el('div', { class: 'exercise-media' }, video);
+    const toggle = el('button', {
+      class: 'btn btn-secondary move-pause video-pause', type: 'button',
+      onclick: () => { if (video.paused) video.play().catch(() => {}); else video.pause(); }
+    }, '▶ Ver');
+    video.addEventListener('play', () => { toggle.textContent = '⏸ Pausar'; });
+    video.addEventListener('pause', () => { toggle.textContent = '▶ Seguir'; });
+    const box = el('div', { class: 'exercise-media-wrap' }, el('div', { class: 'exercise-media' }, video), toggle);
+    // Sin internet (o si falla): se quita y arriba queda la figura.
+    video.addEventListener('error', () => box.remove());
+    video.src = media.src;
+    if (!still) video.play().catch(() => {});
+    return box;
   }
 
   // Sin vídeo: imagen inicial y final que se alternan con un fundido, en
