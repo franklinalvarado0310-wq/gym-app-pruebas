@@ -1255,7 +1255,8 @@ body:is(.has-rest-bar, .has-nav) .toast { bottom: calc(16px + var(--rest-space) 
   background: var(--accent); color: var(--accent-text); font-size: 0.75rem; font-weight: 700;
 }
 .routines-new { margin: 14px 0 18px; }
-.routine-example { display: grid; gap: 10px; }
+.routine-example { display: grid; gap: 10px; margin-bottom: 18px; }
+.routine-example .card-title { margin: 0; }
 .routine-example .card-sub { margin: 0; line-height: 1.45; }
 .routine-example-note { margin: 0 0 16px; }
 .routine-example-note p { margin: 0 0 6px; }
