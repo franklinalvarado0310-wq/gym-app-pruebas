@@ -7,7 +7,7 @@
  * copia antigua. Los DATOS del usuario no están aquí (están en localStorage y las fotos en IndexedDB)
  * y no se tocan al actualizar.
  */
-const CACHE_VERSION = 'v25-p202612281151';
+const CACHE_VERSION = 'v25-p202612281857';
 const CACHE_NAME = 'fibra-pruebas-' + CACHE_VERSION;
 
 // Todos los archivos que necesita la app para funcionar.
