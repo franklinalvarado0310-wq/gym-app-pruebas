@@ -69,6 +69,8 @@ $videos = [ordered]@{
   'Sentadilla con barra'  = 'media/prueba-sentadilla-barra.mp4'
 }
 $files += @($videos.Values)
+# Imagen pequeña de cada vídeo (mismo nombre, .jpg), para la tarjeta.
+$files += @($videos.Values | ForEach-Object { $_ -replace '\.mp4$', '.jpg' })
 
 # 2. Copiar la app (sobrescribe la copia anterior). Los archivos que ya no son
 #    de la app se quitan; si no se pueden quitar, se avisa (no para la subida).

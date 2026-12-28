@@ -229,16 +229,16 @@
     return BY_KEY.get(nameKey(name)) || null;
   }
 
-  // Lo que se mueve arriba de la ficha: { type: 'video', src }, la pareja de
-  // imágenes o null. Un ejercicio puede tener vídeo aunque no tenga ficha.
+  // Lo que se mueve arriba de la ficha: { type: 'video', src, thumb }, la pareja
+  // de imágenes o null. thumb: imagen pequeña del vídeo (mismo nombre, .jpg). Un ejercicio puede tener vídeo aunque no tenga ficha.
   function mediaFor(name) {
     const src = VIDEO_BY_KEY.get(nameKey(name));
-    if (src) return { type: 'video', src };
+    if (src) return { type: 'video', src, thumb: src.replace(/\.mp4$/, '.jpg') };
     const entry = guideFor(name);
     return entry ? entry.media : null;
   }
 
-  // ¿Tiene vídeo (o pareja de imágenes animada)? (para el "▶" de Recomendados)
+  // ¿Tiene vídeo (o pareja de imágenes animada)? (para "▶ Vídeo" en Recomendados)
   function hasVideo(name) {
     return Boolean(mediaFor(name));
   }

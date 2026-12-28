@@ -1095,17 +1095,19 @@
   // en pesas, con ⓘ para "Ver ejercicio"). Cada fila tiene un "+" verde a la
   // derecha; tocar la fila entera también añade.
 
-  // Una fila. onHide: muestra la ✕; onInfo: muestra la ⓘ (una u otra).
+  // Una fila. onHide: muestra la ✕; onInfo: muestra la ⓘ (una u otra). Si el
+  // ejercicio tiene vídeo, en vez de la ⓘ sale "▶ Vídeo" (abre lo mismo).
   function listRow({ name, sub, video, onAdd, onHide, hideLabel, onInfo }) {
     const extra = onHide
       ? el('button', { class: 'row-icon', type: 'button', 'aria-label': hideLabel, onclick: onHide }, '✕')
       : onInfo
-        ? el('button', { class: 'row-icon row-info', type: 'button', 'aria-label': 'Ver ejercicio: ' + name, onclick: onInfo }, 'ⓘ')
+        ? video
+          ? el('button', { class: 'row-icon row-video', type: 'button', 'aria-label': 'Ver el vídeo de ' + name, onclick: onInfo }, '▶ Vídeo')
+          : el('button', { class: 'row-icon row-info', type: 'button', 'aria-label': 'Ver ejercicio: ' + name, onclick: onInfo }, 'ⓘ')
         : null;
-    return el('div', { class: 'rec-row' + (extra ? ' rec-row-3' : '') },
+    return el('div', { class: 'rec-row' + (extra ? ' rec-row-3' : '') + (video && onInfo ? ' has-video' : '') },
       el('button', { class: 'suggestion', type: 'button', onclick: onAdd },
-        el('span', { class: 'suggestion-name' },
-          video ? el('span', { class: 'video-mark', title: 'Tiene vídeo', text: '▶ ' }) : null, name),
+        el('span', { class: 'suggestion-name', text: name }),
         sub ? el('span', { class: 'suggestion-last', text: sub }) : null),
       extra,
       el('button', { class: 'rec-add', type: 'button', 'aria-label': 'Añadir ' + name + ' al entreno', onclick: onAdd }, '+'));
@@ -1858,6 +1860,7 @@
         }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
       el('div', { class: 'exercise-tags' }, details.toggle, targetLine),
       details.editor,
+      videoRow(ex.name, () => run(() => actions.onOpenExercise(ex.name))),
       lastTime ? lastTimeShort(lastTime) : helpLine,
       note.line,
       progressBox,
@@ -2560,6 +2563,20 @@
 
     return el('div', { class: 'progress-chart-box' },
       el('p', { class: 'chart-title', text: title }), svg, readout);
+  }
+
+  // Fila de la tarjeta del ejercicio que avisa de que hay un vídeo: imagen
+  // con ▶ y "Ver cómo se hace". Abre "Ver ejercicio". Sin vídeo, nada.
+  function videoRow(name, onOpen) {
+    const media = window.GymApp.guide.mediaFor(name);
+    if (!media || media.type !== 'video') return null;
+    const image = el('img', { src: media.thumb, alt: '' });
+    image.addEventListener('error', () => image.remove());   // sin internet: queda el ▶
+    return el('button', { class: 'video-row', type: 'button', 'aria-label': 'Ver cómo se hace: vídeo de ' + name, onclick: onOpen },
+      el('span', { class: 'video-thumb' }, image, el('span', { class: 'video-play', 'aria-hidden': 'true' })),
+      el('span', { class: 'video-row-text' },
+        el('strong', { text: 'Ver cómo se hace' }),
+        el('span', { text: 'Vídeo de demostración' })));
   }
 
   // Vídeo de arriba de "Ver ejercicio" (en bucle y sin sonido), si el

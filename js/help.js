@@ -37,7 +37,7 @@
       steps: [
         'Toca el nombre de un músculo para abrirlo. Debajo verás "Tus ejercicios" (los que ya has hecho) y "Recomendados".',
         'Toca el + para añadir uno. ¿No está? Escribe su nombre y toca "Añadir".',
-        'La ⓘ de un recomendado te enseña qué músculos trabaja y cómo se hace.',
+        'La ⓘ de un recomendado te enseña qué músculos trabaja y cómo se hace. Si pone "▶ Vídeo", tiene un vídeo de demostración; en la tarjeta del ejercicio lo abres con "Ver cómo se hace".',
         'Dentro de "Recomendados", los botones de "Equipo" (Máquina, Barra, Mancuernas…) enseñan solo los de ese equipo; "Todo" los enseña todos. El móvil recuerda lo que elijas.',
         '"Quitar" (en la tarjeta) lo quita del entreno de hoy. La ✕ de "Tus ejercicios" lo quita de tu lista; tus entrenos anteriores no se borran.'
       ]
