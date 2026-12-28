@@ -218,7 +218,7 @@
   // Vídeos: nombre exacto en Recomendados → archivo. Vacía hasta tener la
   // licencia clara; los de prueba los pone subir-a-pruebas.ps1 (busca esta
   // línea tal cual) solo en la app de pruebas.
-  const VIDEOS = { 'Press banca con barra': 'media/prueba-press-banca-barra.mp4', 'Curl con mancuernas': 'media/prueba-curl-mancuernas.mp4', 'Sentadilla con barra': 'media/prueba-sentadilla-barra.mp4', 'Jalón al pecho': 'media/prueba-jalon-al-pecho.mp4', 'Elevaciones laterales con mancuernas': 'media/prueba-elevacion-lateral.mp4', 'Prensa de piernas': 'media/prueba-prensa-de-piernas.mp4' };
+  const VIDEOS = { 'Press banca con barra': 'media/prueba-press-banca-barra.mp4', 'Curl con mancuernas': 'media/prueba-curl-mancuernas.mp4', 'Sentadilla con barra': 'media/prueba-sentadilla-barra.mp4', 'Jalón al pecho': 'media/prueba-jalon-al-pecho.mp4', 'Elevaciones laterales con mancuernas': 'media/prueba-elevacion-lateral.mp4', 'Prensa de piernas': 'media/prueba-prensa-de-piernas-2.mp4' };
   const VIDEO_BY_KEY = new Map(Object.entries(VIDEOS).map(([name, src]) => [nameKey(name), src]));
 
   const BY_KEY = new Map(Object.entries(GUIDE).map(([name, entry]) =>
