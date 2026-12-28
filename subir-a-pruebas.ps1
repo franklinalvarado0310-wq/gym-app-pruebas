@@ -69,6 +69,7 @@ $videos = [ordered]@{
   'Sentadilla con barra'  = 'media/prueba-sentadilla-barra.mp4'
   'Jalón al pecho'        = 'media/prueba-jalon-al-pecho.mp4'
   'Elevaciones laterales con mancuernas' = 'media/prueba-elevacion-lateral.mp4'
+  'Prensa de piernas'     = 'media/prueba-prensa-de-piernas.mp4'
 }
 $files += @($videos.Values)
 # Imagen pequeña de cada vídeo (mismo nombre, .jpg), para la tarjeta.
